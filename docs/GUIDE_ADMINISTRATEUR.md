@@ -1,0 +1,31 @@
+# Guide administrateur — Remedia
+
+**Gestion des cours de remise à niveau** · *CCRN · CRECK — réalisé par la COMTI*
+
+---
+
+## 1. Gestion des utilisateurs (`/admin/utilisateurs`)
+
+- **ADMIN** : crée, modifie, désactive, supprime les comptes et réinitialise les mots de passe (avec obligation de changement à la connexion suivante et révocation immédiate des sessions actives).
+- **DELEGUE** : consulte la liste des comptes en lecture seule.
+- **UTILISATEUR** : n'a aucun accès aux onglets d'administration.
+- Remedia empêche la suppression ou la désactivation du dernier administrateur actif.
+
+## 2. Journaux d'activité — Logs (`/admin/logs`)
+
+- Chaque connexion, déconnexion et opération modifiant des données est enregistrée (ID, date, heure, utilisateur, message en français, route/action appelée).
+- Les mots de passe, jetons et détails médicaux ne sont **jamais** enregistrés.
+- Filtrez par utilisateur, mot-clé, période et choisissez d'afficher les **100** ou **200** dernières entrées.
+- Le bouton **Purger les logs** supprime les journaux dépassant la durée de conservation configurée (180 jours par défaut).
+
+## 3. Sessions et sécurité (`/admin/sessions`)
+
+- Visualisez toutes les sessions actives (appareil, adresse IP transmise par Caddy, début, dernière activité).
+- Cliquez sur **Révoquer** pour déconnecter immédiatement un appareil (effet à sa prochaine requête).
+- Débloquez manuellement les comptes verrouillés après trop d'échecs de connexion et consultez les tentatives échouées récentes.
+
+## 4. Paramètres généraux (`/admin/parametres`)
+
+- Définissez le **seuil d'admission** aux examens (10/20 par défaut), les **jours de cours**, les **classes actives**, le nom de la commission, les durées de conservation (logs et corbeille), les seuils de verrouillage et le **logo** (`/public/logo.png`).
+
+*(Les sections Année scolaire, Corbeille, Anomalies, Import Excel, Activité, Rapports et Sauvegardes sont ajoutées aux étapes suivantes.)*

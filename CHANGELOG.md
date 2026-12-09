@@ -4,6 +4,14 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 8 — Administration : Utilisateurs, Logs, Paramètres et Sessions/Sécurité
+- Barre de navigation dédiée `/admin/*` filtrée dynamiquement selon les permissions serveur du rôle connecté.
+- `/admin/utilisateurs` : gestion complète pour `ADMIN` (création, édition, activation/désactivation, suppression, réinitialisation mot de passe avec révocation de session) et lecture seule pour `DELEGUE`.
+- `/admin/logs` : affichage 100/200 entrées, recherche, filtres utilisateur et dates, purge des logs expirés.
+- `/admin/sessions` : déconnexion forcée (révocation immédiate), déverrouillage manuel des comptes et suivi des tentatives échouées.
+- `/admin/parametres` : seuil d'admission, jours de cours, classes actives, commission, rétention, sécurité et téléversement du logo local.
+- Tests Vitest (`admin-validators.test.ts`) et création de `docs/GUIDE_ADMINISTRATEUR.md`.
+
 ### Étape 7 — Tableau de bord analytique
 - Tableau de bord complet (`/`) filtré par année scolaire : effectifs (actifs, suspendus, exclus), mise en avant des classes prioritaires (`3ème, PS, PA4, TS, TA4`), courbe Recharts d'évolution de l'effectif via `HistoriqueApprenant`, histogramme des inscriptions par mois, taux de présence global et par classe avec filtre sur la période, répartition par sexe et par établissement, apprenants les plus absents, suivi des séances et moyennes aux examens.
 - Tests Vitest (`dashboard.test.ts`).

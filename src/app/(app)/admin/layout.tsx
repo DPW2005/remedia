@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
+import { AdminNav } from "@/components/admin/admin-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { exigerUtilisateurPage } from "@/lib/auth-server";
@@ -35,5 +36,10 @@ export default async function AdminLayout({
     );
   }
 
-  return <>{children}</>;
+  return (
+    <div className="space-y-6">
+      <AdminNav role={utilisateur.role} />
+      {children}
+    </div>
+  );
 }
