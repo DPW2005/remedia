@@ -15,6 +15,7 @@ backups/
 exports/
 *.dump
 *.sql
+!prisma/migrations/**/*.sql
 *.sql.gz
 *.db
 *.sqlite
@@ -40,6 +41,7 @@ npm-debug.log*
 coverage/
 playwright-report/
 test-results/
+*.tsbuildinfo
 
 # OS / Éditeur
 .DS_Store

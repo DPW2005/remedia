@@ -4,6 +4,11 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 1 — Schéma Prisma complet, sécurité et données de test
+- Modélisation complète dans `prisma/schema.prisma` (utilisateurs, sessions révocables, tentatives de connexion, logs, années scolaires, paramètres, départements, enseignants, matières, cours planifiés, créneaux horaires, séances, tuteurs, apprenants avec code structuré `REM-AAAA-XXXX`, historique de statut/classe, présences, examens, évaluations, notes, sauvegardes, corbeille logique).
+- Centralisation des permissions serveur (`src/lib/permissions.ts`), audit sécurisé (`src/lib/audit.ts`), paramètres typés (`src/lib/parametres.ts`) et générateur de codes structurés (`src/lib/id-generator.ts`).
+- Script `prisma/seed.ts` générant les données de test réalistes (~103 apprenants, 45 tuteurs, 2 années scolaires, 2 examens, anomalies volontaires, corbeille, 4 comptes) et le modèle Excel d'import.
+
 ### Étape 0 — Socle et thème
 - Initialisation du projet Next.js (App Router, TypeScript strict) sous le nom `remedia`.
 - Configuration de Tailwind CSS v4 aux couleurs du CRECK (vert foncé sobre sur fond clair) et polices locales sans CDN (`@fontsource/inter`).

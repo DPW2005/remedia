@@ -1,0 +1,463 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  DELEGUE
+  UTILISATEUR
+}
+
+enum Classe {
+  TROISIEME
+  TROISIEME_ALL
+  TROISIEME_ESP
+  PS
+  PC
+  PD
+  PA4
+  PA4_ESP
+  PA4_ALL
+  TS
+  TC
+  TD
+  TA4
+  TA4_ESP
+  TA4_ALL
+}
+
+enum Sexe {
+  M
+  F
+}
+
+enum StatutApprenant {
+  ACTIF
+  SUSPENDU
+  EXCLU
+}
+
+enum StatutSeance {
+  PLANIFIEE
+  TENUE
+  ANNULEE
+  REPORTEE
+}
+
+enum StatutPresence {
+  PRESENT
+  ABSENT
+  ABSENT_JUSTIFIE
+}
+
+enum StatutAnneeScolaire {
+  EN_COURS
+  CLOTUREE
+}
+
+enum TypeParametre {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
+
+enum TypeSauvegarde {
+  AUTOMATIQUE
+  MANUELLE
+}
+
+enum EtatSauvegardeLocal {
+  OK
+  ECHEC
+}
+
+enum EtatSyncDrive {
+  EN_ATTENTE
+  SYNCHRONISEE
+  ECHEC
+}
+
+model Utilisateur {
+  id                    String    @id @default(cuid())
+  nom                   String
+  prenom                String
+  identifiant           String    @unique
+  motDePasseHash        String
+  role                  Role      @default(UTILISATEUR)
+  actif                 Boolean   @default(true)
+  doitChangerMotDePasse Boolean   @default(true)
+  derniereConnexion     DateTime?
+  echecsConsecutifs     Int       @default(0)
+  verrouilleJusqua      DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  sessions Session[]
+  logs     Log[]
+
+  @@index([role, actif])
+}
+
+model Session {
+  id               String   @id @default(cuid())
+  utilisateurId    String
+  dateDebut        DateTime @default(now())
+  derniereActivite DateTime @default(now())
+  adresseIp        String?
+  userAgent        String?
+  revoquee         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@index([utilisateurId, revoquee])
+  @@index([derniereActivite])
+}
+
+model TentativeConnexion {
+  id               String   @id @default(cuid())
+  identifiantSaisi String
+  dateHeure        DateTime @default(now())
+  succes           Boolean
+  adresseIp        String?
+
+  @@index([identifiantSaisi, dateHeure])
+  @@index([dateHeure])
+}
+
+model Log {
+  id            String   @id @default(cuid())
+  dateHeure     DateTime @default(now())
+  utilisateurId String?
+  message       String
+  api           String
+
+  utilisateur Utilisateur? @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
+
+  @@index([dateHeure])
+  @@index([utilisateurId, dateHeure])
+}
+
+model AnneeScolaire {
+  id        String              @id @default(cuid())
+  libelle   String              @unique
+  dateDebut DateTime            @db.Date
+  dateFin   DateTime            @db.Date
+  statut    StatutAnneeScolaire @default(EN_COURS)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  matieres       Matiere[]
+  coursPlanifies CoursPlanifie[]
+  seances        Seance[]
+  apprenants     Apprenant[]
+  historiques    HistoriqueApprenant[]
+  examens        Examen[]
+
+  @@index([statut])
+}
+
+model Parametre {
+  cle       String        @id
+  valeur    String
+  type      TypeParametre @default(STRING)
+  updatedAt DateTime      @updatedAt
+}
+
+model CompteurCode {
+  cle       String   @id
+  valeur    Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+model Departement {
+  id               String    @id @default(cuid())
+  nom              String
+  responsableId    String?
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  responsable Enseignant?  @relation("DepartementResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  enseignants Enseignant[] @relation("DepartementEnseignants")
+  matieres    Matiere[]
+
+  @@index([deletedAt])
+  @@index([nom])
+}
+
+model Enseignant {
+  id               String    @id @default(cuid())
+  nom              String
+  prenom           String
+  telephone        String
+  departementId    String
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  departement          Departement     @relation("DepartementEnseignants", fields: [departementId], references: [id])
+  departementsDiriges  Departement[]   @relation("DepartementResponsable")
+  coursPlanifies       CoursPlanifie[]
+
+  @@index([departementId, deletedAt])
+  @@index([nom, prenom])
+}
+
+model Matiere {
+  id               String    @id @default(cuid())
+  nom              String
+  departementId    String
+  classe           Classe
+  coefficient      Decimal   @db.Decimal(4, 2)
+  anneeScolaireId  String
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  departement    Departement     @relation(fields: [departementId], references: [id])
+  anneeScolaire  AnneeScolaire   @relation(fields: [anneeScolaireId], references: [id])
+  coursPlanifies CoursPlanifie[]
+
+  @@index([anneeScolaireId, classe, deletedAt])
+  @@index([departementId, deletedAt])
+}
+
+model CoursPlanifie {
+  id               String    @id @default(cuid())
+  matiereId        String
+  enseignantId     String
+  anneeScolaireId  String
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  matiere       Matiere          @relation(fields: [matiereId], references: [id])
+  enseignant    Enseignant       @relation(fields: [enseignantId], references: [id])
+  anneeScolaire AnneeScolaire    @relation(fields: [anneeScolaireId], references: [id])
+  creneaux      CreneauHoraire[]
+  seances       Seance[]
+  evaluations   Evaluation[]
+
+  @@index([anneeScolaireId, deletedAt])
+  @@index([enseignantId, deletedAt])
+  @@index([matiereId, deletedAt])
+}
+
+model CreneauHoraire {
+  id               String    @id @default(cuid())
+  coursPlanifieId  String
+  jourSemaine      Int       // 1 = Lundi ... 7 = Dimanche
+  heureDebut       String    // Format HH:mm
+  heureFin         String    // Format HH:mm
+  salle            String?
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  coursPlanifie CoursPlanifie @relation(fields: [coursPlanifieId], references: [id])
+  seances       Seance[]
+
+  @@index([coursPlanifieId, jourSemaine, deletedAt])
+  @@index([jourSemaine, deletedAt])
+}
+
+model Seance {
+  id               String       @id @default(cuid())
+  coursPlanifieId  String
+  creneauSourceId  String?
+  anneeScolaireId  String
+  date             DateTime     @db.Date
+  heureDebut       String       // Format HH:mm
+  heureFin         String       // Format HH:mm
+  salle            String?
+  statut           StatutSeance @default(PLANIFIEE)
+  motifAnnulation  String?
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  coursPlanifie CoursPlanifie   @relation(fields: [coursPlanifieId], references: [id])
+  creneauSource CreneauHoraire? @relation(fields: [creneauSourceId], references: [id], onDelete: SetNull)
+  anneeScolaire AnneeScolaire   @relation(fields: [anneeScolaireId], references: [id])
+  presences     Presence[]
+
+  @@index([anneeScolaireId, date, deletedAt])
+  @@index([coursPlanifieId, date, deletedAt])
+  @@index([statut, date])
+}
+
+model Tuteur {
+  id               String    @id @default(cuid())
+  nom              String
+  prenom           String
+  lieuResidence    String
+  telephone        String
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  apprenants Apprenant[]
+
+  @@index([deletedAt])
+  @@index([nom, prenom])
+}
+
+model Apprenant {
+  id                 String          @id // Code structuré (ex. REM-2026-0001)
+  nom                String
+  prenom             String
+  sexe               Sexe
+  etablissement      String
+  dateNaissance      DateTime        @db.Date
+  classe             Classe
+  matriculeScolaire  String?
+  malade             Boolean         @default(false)
+  detailsMaladie     String?
+  lieuResidence      String
+  tuteurId           String?
+  statut             StatutApprenant @default(ACTIF)
+  dateEnregistrement DateTime        @default(now())
+  anneeScolaireId    String
+  deletedAt          DateTime?
+  deletedBy          String?
+  lotSuppressionId   String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  tuteur        Tuteur?               @relation(fields: [tuteurId], references: [id], onDelete: SetNull)
+  anneeScolaire AnneeScolaire         @relation(fields: [anneeScolaireId], references: [id])
+  historiques   HistoriqueApprenant[]
+  presences     Presence[]
+  notes         Note[]
+
+  @@index([anneeScolaireId, classe, statut, deletedAt])
+  @@index([tuteurId, deletedAt])
+  @@index([nom, prenom, dateNaissance])
+}
+
+model HistoriqueApprenant {
+  id              String          @id @default(cuid())
+  apprenantId     String
+  anneeScolaireId String
+  classe          Classe
+  statut          StatutApprenant
+  dateEffet       DateTime        @db.Date
+  motif           String?
+  createdBy       String?
+  createdAt       DateTime        @default(now())
+
+  apprenant     Apprenant     @relation(fields: [apprenantId], references: [id], onDelete: Cascade)
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+
+  @@index([apprenantId, dateEffet])
+  @@index([anneeScolaireId, dateEffet])
+}
+
+model Presence {
+  id               String         @id @default(cuid())
+  seanceId         String
+  apprenantId      String
+  statut           StatutPresence
+  motif            String?
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  seance    Seance    @relation(fields: [seanceId], references: [id])
+  apprenant Apprenant @relation(fields: [apprenantId], references: [id])
+
+  @@unique([seanceId, apprenantId])
+  @@index([apprenantId, deletedAt])
+  @@index([seanceId, deletedAt])
+}
+
+model Examen {
+  id               String    @id @default(cuid())
+  nom              String
+  dateDebut        DateTime  @db.Date
+  dateFin          DateTime  @db.Date
+  anneeScolaireId  String
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+  evaluations   Evaluation[]
+
+  @@index([anneeScolaireId, deletedAt])
+}
+
+model Evaluation {
+  id               String    @id @default(cuid())
+  examenId         String
+  coursPlanifieId  String
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  examen        Examen        @relation(fields: [examenId], references: [id])
+  coursPlanifie CoursPlanifie @relation(fields: [coursPlanifieId], references: [id])
+  notes         Note[]
+
+  @@unique([examenId, coursPlanifieId])
+  @@index([examenId, deletedAt])
+}
+
+model Note {
+  id               String    @id @default(cuid())
+  evaluationId     String
+  apprenantId      String
+  valeur           Decimal?  @db.Decimal(5, 2) // null = note manquante (distincte de 0)
+  deletedAt        DateTime?
+  deletedBy        String?
+  lotSuppressionId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  evaluation Evaluation @relation(fields: [evaluationId], references: [id])
+  apprenant  Apprenant  @relation(fields: [apprenantId], references: [id])
+
+  @@unique([evaluationId, apprenantId])
+  @@index([apprenantId, deletedAt])
+  @@index([evaluationId, deletedAt])
+}
+
+model Sauvegarde {
+  id           String              @id @default(cuid())
+  dateHeure    DateTime            @default(now())
+  nomFichier   String
+  tailleOctets BigInt              @default(0)
+  type         TypeSauvegarde
+  etatLocal    EtatSauvegardeLocal
+  etatDrive    EtatSyncDrive       @default(EN_ATTENTE)
+  message      String?
+
+  @@index([dateHeure])
+}
