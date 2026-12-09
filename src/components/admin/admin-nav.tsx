@@ -18,6 +18,9 @@ const ONGLETS_ADMIN: AdminTabDef[] = [
   { href: "/admin/annee-scolaire", label: "Année scolaire", permission: "admin:annee_scolaire:gerer" },
   { href: "/admin/corbeille", label: "Corbeille", permission: "admin:corbeille:lire" },
   { href: "/admin/anomalies", label: "Anomalies", permission: "admin:anomalies:lire" },
+  { href: "/admin/import", label: "Import en masse", permission: "admin:import:executer" },
+  { href: "/admin/activite", label: "Statistiques d'activité", permission: "admin:activite:lire" },
+  { href: "/admin/rapports", label: "Rapports périodiques", permission: "admin:rapports:generer" },
   { href: "/admin/sessions", label: "Sessions & sécurité", permission: "admin:sessions:gerer" },
   { href: "/admin/parametres", label: "Paramètres", permission: "admin:parametres:gerer" },
 ];

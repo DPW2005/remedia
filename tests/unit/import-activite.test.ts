@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import { detecterAppelsEnRetard } from "@/lib/services/activite.service";
+import {
+  normaliserDateImport,
+  validerLignesApprenants,
+  validerLignesNotes,
+  validerLignesTuteurs,
+} from "@/lib/services/import.service";
+
+describe("import Excel et détection des appels en retard", () => {
+  it("normalise les dates jj/mm/aaaa et AAAA-MM-JJ", () => {
+    expect(normaliserDateImport("14/05/2010")).toBe("2010-05-14");
+    expect(normaliserDateImport("2010-05-14")).toBe("2010-05-14");
+    expect(normaliserDateImport("invalide")).toBeNull();
+  });
+
+  it("valide les apprenants Excel ligne par ligne et signale erreurs et doublons", () => {
+    const apercu = validerLignesApprenants(
+      [
+        {
+          numeroLigne: 2,
+          valeurs: {
+            nom: "MBALLA",
+            prenom: "Brice",
+            sexe: "M",
+            date_naissance: "14/05/2010",
+            classe: "3ème",
+            etablissement: "Lycée de Biyem-Assi",
+            lieu_residence: "Kong",
+            malade: "NON",
+          },
+        },
+        {
+          numeroLigne: 3,
+          valeurs: {
+            nom: "FOTSING",
+            prenom: "Kevin",
+            sexe: "M",
+            date_naissance: "10/02/2009",
+            classe: "CLASSE_INCONNUE",
+            etablissement: "Collège Vogt",
+            lieu_residence: "Kong",
+            malade: "OUI",
+            details_maladie: "",
+          },
+        },
+        {
+          numeroLigne: 4,
+          valeurs: {
+            nom: "MBALLA",
+            prenom: "Brice",
+            sexe: "M",
+            date_naissance: "14/05/2010",
+            classe: "3ème",
+            etablissement: "Lycée de Biyem-Assi",
+            lieu_residence: "Kong",
+            malade: "NON",
+          },
+        },
+      ],
+      { identites: new Set(), matricules: new Set() },
+    );
+
+    expect(apercu.valides).toHaveLength(1);
+    expect(apercu.erreurs).toHaveLength(1);
+    expect(apercu.erreurs[0]?.ligne).toBe(3);
+    expect(apercu.doublons).toHaveLength(1);
+    expect(apercu.doublons[0]?.ligne).toBe(4);
+  });
+
+  it("valide les tuteurs et les notes Excel", () => {
+    const tuts = validerLignesTuteurs(
+      [
+        {
+          numeroLigne: 2,
+          valeurs: {
+            nom: "OWONA",
+            prenom: "Marie",
+            telephone: "699000202",
+            lieu_residence: "Nkolbisson",
+          },
+        },
+        {
+          numeroLigne: 3,
+          valeurs: { nom: "X", prenom: "Y", telephone: "123", lieu_residence: "" },
+        },
+      ],
+      new Set(),
+    );
+    expect(tuts.valides).toHaveLength(1);
+    expect(tuts.erreurs).toHaveLength(1);
+
+    const notes = validerLignesNotes(
+      [
+        {
+          numeroLigne: 2,
+          valeurs: {
+            apprenant_id: "REM-2026-0001",
+            examen: "Séquence 1",
+            matiere: "Mathématiques",
+            classe: "3ème",
+            note: "15,5",
+          },
+        },
+        {
+          numeroLigne: 3,
+          valeurs: {
+            apprenant_id: "REM-2026-0001",
+            examen: "Séquence 1",
+            matiere: "Mathématiques",
+            classe: "3ème",
+            note: "25",
+          },
+        },
+      ],
+      {
+        apprenantsIds: new Set(["REM-2026-0001"]),
+        evaluationsParCle: new Map([["SÉQUENCE 1::MATHÉMATIQUES::3ÈME", "ev-1"]]),
+      },
+    );
+    expect(notes.valides).toHaveLength(1);
+    expect(notes.valides[0]?.valeur).toBe(15.5);
+    expect(notes.erreurs).toHaveLength(1);
+  });
+
+  it("détecte les séances sans appel dépassant le délai paramétré", () => {
+    const retards = detecterAppelsEnRetard(
+      [
+        {
+          id: "s-retard",
+          dateIso: "2026-12-05",
+          dateFr: "05/12/2026",
+          heureFin: "10:00",
+          matiereNom: "Mathématiques",
+          classe: "3ème",
+          enseignantNomComplet: "TCHOUNKEU Marcel",
+        },
+        {
+          id: "s-recente",
+          dateIso: "2026-12-09",
+          dateFr: "09/12/2026",
+          heureFin: "12:00",
+          matiereNom: "Français",
+          classe: "3ème",
+          enseignantNomComplet: "ONDOA Jean-Claude",
+        },
+      ],
+      24,
+      new Date("2026-12-09T14:00:00Z"), // 15:00 Africa/Douala
+    );
+    expect(retards).toHaveLength(1);
+    expect(retards[0]?.seanceId).toBe("s-retard");
+    expect(retards[0]?.retardHeures).toBeGreaterThanOrEqual(24);
+  });
+});

@@ -4,6 +4,12 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 10 — Import en masse Excel, Statistiques d'activité et Rapports périodiques
+- `/admin/import` & `/api/import/modele` : téléchargement du modèle Excel 3 feuilles, prévisualisation avec erreurs ligne par ligne, détection de doublons, import transactionnel strict ou partiel (Apprenants, Tuteurs, Notes).
+- `/admin/activite` : nombre d'opérations par jour et par utilisateur (30 j), dernière activité et détection des saisies de présences en retard (`delai_retard_appel_heures`).
+- `/admin/rapports` & `/api/exports/rapport` : génération en un clic d'un bilan mensuel, trimestriel ou personnalisé aux formats PDF (`pdfmake`) et Excel (`exceljs`) pour le bureau du CRECK.
+- Tests Vitest (`import-activite.test.ts`) et mise à jour de `docs/GUIDE_ADMINISTRATEUR.md`.
+
 ### Étape 9 — Année scolaire, Corbeille et Anomalies
 - Migration PostgreSQL `20261209163800_matricule_par_annee` pour autoriser la reconduction du même matricule scolaire sur une nouvelle année.
 - `/admin/annee-scolaire` : ouverture/clôture d'année scolaire et procédure de passage (reconduction des matières/cours/créneaux et passage individuel des apprenants vers leur nouvelle classe).

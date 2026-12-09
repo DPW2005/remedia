@@ -45,4 +45,18 @@
 - Détection automatique filtrable des incohérences : séances passées sans appel, apprenants sans tuteur, doublons possibles, évaluations incomplètes, enseignants ou cours sans créneau, classes actives sans cours, apprenants malades sans détails.
 - Chaque ligne propose un lien **Corriger** vers la fiche concernée.
 
-*(Les sections Import Excel, Activité, Rapports et Sauvegardes sont ajoutées aux étapes suivantes.)*
+## 8. Import en masse Excel (`/admin/import`)
+
+- Téléchargez le modèle Excel (3 feuilles : `Apprenants`, `Tuteurs`, `Notes`).
+- Chargez votre fichier et cliquez sur **Analyser et prévisualiser** pour consulter le rapport ligne par ligne et les doublons détectés.
+- Choisissez le mode **Transactionnel strict (tout ou rien)** ou **Importer uniquement les lignes valides**, puis validez.
+
+## 9. Statistiques d'activité (`/admin/activite`)
+
+- Consultez le volume d'opérations par jour et par utilisateur sur 30 jours, la dernière activité de chaque compte et les séances sans appel dépassant le délai paramétré (`delai_retard_appel_heures`).
+
+## 10. Rapports périodiques (`/admin/rapports`)
+
+- Générez en un clic un bilan **mensuel**, **trimestriel**, **annuel** ou **personnalisé** aux formats **PDF** et **Excel** pour présentation au bureau du CRECK.
+
+*(La section Sauvegardes & restauration est ajoutée à l'étape finale.)*
