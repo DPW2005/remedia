@@ -4,6 +4,10 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 7 — Tableau de bord analytique
+- Tableau de bord complet (`/`) filtré par année scolaire : effectifs (actifs, suspendus, exclus), mise en avant des classes prioritaires (`3ème, PS, PA4, TS, TA4`), courbe Recharts d'évolution de l'effectif via `HistoriqueApprenant`, histogramme des inscriptions par mois, taux de présence global et par classe avec filtre sur la période, répartition par sexe et par établissement, apprenants les plus absents, suivi des séances et moyennes aux examens.
+- Tests Vitest (`dashboard.test.ts`).
+
 ### Étape 6 — Examens, notes, résultats par classe et exports PDF/Excel
 - Gestion des examens et évaluations (`/examens`) et saisie rapide des notes (`/examens/[examenId]/evaluations/[evaluationId]`) avec distinction entre `0` et note manquante (`null`).
 - Calcul des résultats d'examen par classe (`/examens/[examenId]/resultats`) : moyenne pondérée par coefficients, gestion du tronc commun, classement standard avec ex aequo (`1, 1, 3`), apprenants incomplets placés en haut, décision `Admis` / `Refusé` selon le seuil paramétré.
