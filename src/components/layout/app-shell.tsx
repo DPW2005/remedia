@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { APP_IDENTITY } from "@/lib/constants";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { aPermission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -256,6 +257,7 @@ export function AppShell({
             <Badge variant="outline" className="hidden sm:inline-flex">
               {LIBELLE_ROLE[utilisateur.role]}
             </Badge>
+            <ThemeToggle />
           </div>
         </header>
 

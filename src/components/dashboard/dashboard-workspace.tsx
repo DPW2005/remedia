@@ -31,10 +31,17 @@ import { Input } from "@/components/ui/input";
 import { APP_IDENTITY } from "@/lib/constants";
 import type { DashboardData } from "@/lib/services/dashboard-query.service";
 
-const VERT_CRECK = "#14532d";
+const VERT_CRECK = "var(--color-primary)";
 const VERT_MOYEN = "#16a34a";
-const VERT_DOUX = "#86efac";
 const AMBRE = "#d97706";
+const GRILLE_STROKE = "var(--color-border)";
+const AXE_TICK = { fontSize: 11, fill: "var(--color-muted-foreground)" };
+const TOOLTIP_STYLE = {
+  backgroundColor: "var(--color-popover)",
+  borderColor: "var(--color-border)",
+  color: "var(--color-popover-foreground)",
+  borderRadius: "0.5rem",
+};
 
 export function DashboardWorkspace({
   data,
@@ -183,16 +190,17 @@ export function DashboardWorkspace({
           <CardContent className="h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data.seriesMensuelles}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="moisLabel" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
+                <XAxis dataKey="moisLabel" tick={AXE_TICK} />
+                <YAxis allowDecimals={false} tick={AXE_TICK} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
                   dataKey="effectifActif"
                   name="Apprenants actifs"
                   stroke={VERT_CRECK}
-                  fill={VERT_DOUX}
+                  fill={VERT_MOYEN}
+                  fillOpacity={0.22}
                   strokeWidth={2}
                 />
               </AreaChart>
@@ -208,10 +216,10 @@ export function DashboardWorkspace({
           <CardContent className="h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.seriesMensuelles}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="moisLabel" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
+                <XAxis dataKey="moisLabel" tick={AXE_TICK} />
+                <YAxis allowDecimals={false} tick={AXE_TICK} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Bar
                   dataKey="inscriptions"
                   name="Inscriptions"
@@ -236,15 +244,22 @@ export function DashboardWorkspace({
           <CardContent className="h-72 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.effectifsParClasse}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="classe" tick={{ fontSize: 10 }} interval={0} angle={-25} textAnchor="end" height={50} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
+                <XAxis
+                  dataKey="classe"
+                  tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+                  interval={0}
+                  angle={-25}
+                  textAnchor="end"
+                  height={50}
+                />
+                <YAxis allowDecimals={false} tick={AXE_TICK} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Bar dataKey="actifs" name="Actifs" radius={[4, 4, 0, 0]}>
                   {data.effectifsParClasse.map((entry) => (
                     <Cell
                       key={entry.classe}
-                      fill={entry.prioritaire ? VERT_CRECK : "#64748b"}
+                      fill={entry.prioritaire ? VERT_CRECK : "var(--color-muted-foreground)"}
                     />
                   ))}
                 </Bar>
@@ -268,10 +283,10 @@ export function DashboardWorkspace({
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.presences.parClasse}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="classe" tick={{ fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
+                  <XAxis dataKey="classe" tick={AXE_TICK} />
+                  <YAxis domain={[0, 100]} tick={AXE_TICK} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Bar dataKey="tauxPresence" name="Taux de présence (%)" radius={[4, 4, 0, 0]}>
                     {data.presences.parClasse.map((entry) => (
                       <Cell
@@ -316,7 +331,7 @@ export function DashboardWorkspace({
                   <Cell fill={VERT_CRECK} />
                   <Cell fill={VERT_MOYEN} />
                 </Pie>
-                <Tooltip />
+                <Tooltip contentStyle={TOOLTIP_STYLE} />
               </PieChart>
             </ResponsiveContainer>
           </CardContent>

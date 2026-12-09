@@ -190,7 +190,7 @@ export function ImportWorkspace({ anneeLibelle }: { anneeLibelle: string }) {
           </div>
 
           {(apercu.erreurs.length > 0 || apercu.doublons.length > 0) && (
-            <Card className="border-amber-300">
+            <Card className="border-amber-300 dark:border-amber-800/70">
               <CardHeader>
                 <CardTitle>Rapport ligne par ligne (erreurs et doublons)</CardTitle>
               </CardHeader>

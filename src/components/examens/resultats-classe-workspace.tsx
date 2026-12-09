@@ -91,7 +91,7 @@ export function ResultatsClasseWorkspace({
         <Card>
           <CardHeader className="p-3.5">
             <CardDescription>Admis</CardDescription>
-            <CardTitle className="text-emerald-700">{stats.admis}</CardTitle>
+            <CardTitle className="text-emerald-700 dark:text-emerald-400">{stats.admis}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -103,7 +103,7 @@ export function ResultatsClasseWorkspace({
         <Card>
           <CardHeader className="p-3.5">
             <CardDescription>Incomplets</CardDescription>
-            <CardTitle className={stats.incomplets > 0 ? "text-amber-700" : undefined}>
+            <CardTitle className={stats.incomplets > 0 ? "text-amber-700 dark:text-amber-400" : undefined}>
               {stats.incomplets}
             </CardTitle>
           </CardHeader>
@@ -163,7 +163,7 @@ export function ResultatsClasseWorkspace({
                   lignes.map((l) => (
                     <TableRow
                       key={l.apprenantId}
-                      className={l.incomplet ? "bg-amber-50/60" : undefined}
+                      className={l.incomplet ? "bg-amber-50/60 dark:bg-amber-950/30" : undefined}
                     >
                       <TableCell>
                         <Link
@@ -183,7 +183,7 @@ export function ResultatsClasseWorkspace({
                             {val !== null && val !== undefined ? (
                               val.toFixed(2)
                             ) : (
-                              <span className="text-amber-700">Manquante</span>
+                              <span className="text-amber-700 dark:text-amber-400">Manquante</span>
                             )}
                           </TableCell>
                         );

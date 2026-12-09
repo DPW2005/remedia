@@ -88,11 +88,23 @@ export function ActiviteWorkspace({
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={parJour}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="dateFr" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="operations" name="Opérations" fill="#14532d" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                <XAxis dataKey="dateFr" tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--color-popover)",
+                    borderColor: "var(--color-border)",
+                    color: "var(--color-popover-foreground)",
+                    borderRadius: "0.5rem",
+                  }}
+                />
+                <Bar
+                  dataKey="operations"
+                  name="Opérations"
+                  fill="var(--color-primary)"
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           )}

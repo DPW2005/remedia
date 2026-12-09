@@ -91,9 +91,9 @@ export function SessionsWorkspace({
       </div>
 
       {comptesVerrouilles.length > 0 && (
-        <Card className="border-amber-300 bg-amber-50/40">
+        <Card className="border-amber-300 bg-amber-50/40 dark:border-amber-800/70 dark:bg-amber-950/35">
           <CardHeader>
-            <div className="flex items-center gap-2 text-amber-800">
+            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
               <ShieldAlert className="h-5 w-5" />
               <CardTitle>Comptes verrouillés ou en échec ({comptesVerrouilles.length})</CardTitle>
             </div>

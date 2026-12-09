@@ -129,7 +129,7 @@ export function SaisieNotesWorkspace({
         <Card>
           <CardHeader className="p-3.5">
             <CardDescription>Manquantes</CardDescription>
-            <CardTitle className={stats.manquantes > 0 ? "text-amber-700" : undefined}>
+            <CardTitle className={stats.manquantes > 0 ? "text-amber-700 dark:text-amber-400" : undefined}>
               {stats.manquantes}
             </CardTitle>
           </CardHeader>

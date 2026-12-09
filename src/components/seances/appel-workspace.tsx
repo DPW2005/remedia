@@ -154,7 +154,7 @@ export function AppelWorkspace({
         <Card>
           <CardHeader className="p-3.5">
             <CardDescription>Présents</CardDescription>
-            <CardTitle className="text-emerald-700">{resume.presents}</CardTitle>
+            <CardTitle className="text-emerald-700 dark:text-emerald-400">{resume.presents}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -166,7 +166,7 @@ export function AppelWorkspace({
         <Card>
           <CardHeader className="p-3.5">
             <CardDescription>Absents justifiés</CardDescription>
-            <CardTitle className="text-amber-700">{resume.absentsJustifies}</CardTitle>
+            <CardTitle className="text-amber-700 dark:text-amber-400">{resume.absentsJustifies}</CardTitle>
           </CardHeader>
         </Card>
         <Card>

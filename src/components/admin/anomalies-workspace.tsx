@@ -63,9 +63,9 @@ export function AnomaliesWorkspace({
       </div>
 
       {filtrees.length === 0 ? (
-        <Card className="border-emerald-300 bg-emerald-50/40">
+        <Card className="border-emerald-300 bg-emerald-50/40 dark:border-emerald-800/70 dark:bg-emerald-950/35">
           <CardHeader>
-            <div className="flex items-center gap-2 text-emerald-800">
+            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300">
               <CheckCircle2 className="h-5 w-5" />
               <CardTitle>Aucune anomalie détectée</CardTitle>
             </div>
@@ -85,7 +85,7 @@ export function AnomaliesWorkspace({
                       className={
                         a.gravite === "HAUTE"
                           ? "h-4 w-4 text-destructive"
-                          : "h-4 w-4 text-amber-600"
+                          : "h-4 w-4 text-amber-600 dark:text-amber-400"
                       }
                     />
                     <span className="font-semibold">{a.titre}</span>
