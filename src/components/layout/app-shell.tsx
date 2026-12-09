@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Role } from "@prisma/client";
 import {
   LayoutDashboard,
   Users,
@@ -13,18 +14,30 @@ import {
   GraduationCap,
   ShieldCheck,
   Menu,
+  LogOut,
+  KeyRound,
 } from "lucide-react";
+import { seDeconnecterAction } from "@/actions/auth";
 import { RemediaLogo } from "@/components/brand/remedia-logo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { APP_IDENTITY } from "@/lib/constants";
+import { aPermission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+}
+
+export interface InfoUtilisateurShell {
+  identifiant: string;
+  nom: string;
+  prenom: string;
+  role: Role;
 }
 
 const NAV_METIER: NavItem[] = [
@@ -41,13 +54,23 @@ const NAV_ADMIN: NavItem[] = [
   { href: "/admin/utilisateurs", label: "Administration", icon: ShieldCheck },
 ];
 
+const LIBELLE_ROLE: Record<Role, string> = {
+  ADMIN: "Administrateur",
+  DELEGUE: "Délégué",
+  UTILISATEUR: "Membre CCRN",
+};
+
 function SidebarNav({
   pathname,
+  utilisateur,
   onNavigate,
 }: {
   pathname: string;
+  utilisateur: InfoUtilisateurShell;
   onNavigate?: () => void;
 }) {
+  const peutVoirAdmin = aPermission(utilisateur.role, "admin:acces_onglets");
+
   return (
     <div className="flex h-full flex-col">
       <div className="px-2 py-2">
@@ -80,41 +103,78 @@ function SidebarNav({
           );
         })}
 
-        <Separator className="my-3" />
-        <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Administration
-        </p>
-        {NAV_ADMIN.map((item) => {
-          const actif = pathname.startsWith("/admin");
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                actif
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
+        {peutVoirAdmin && (
+          <>
+            <Separator className="my-3" />
+            <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Administration
+            </p>
+            {NAV_ADMIN.map((item) => {
+              const actif = pathname.startsWith("/admin");
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  className={cn(
+                    "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                    actif
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </>
+        )}
       </nav>
       <Separator className="my-3" />
-      <div className="px-2.5 py-1 text-xs text-muted-foreground">
-        <p className="font-medium text-foreground">{APP_IDENTITY.nom}</p>
-        <p>{APP_IDENTITY.signature}</p>
+      <div className="space-y-2 px-2 py-1">
+        <div className="rounded-md bg-muted/60 px-2.5 py-2 text-xs">
+          <p className="truncate font-semibold text-foreground">
+            {utilisateur.prenom} {utilisateur.nom}
+          </p>
+          <p className="truncate text-muted-foreground">
+            @{utilisateur.identifiant} · {LIBELLE_ROLE[utilisateur.role]}
+          </p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Link
+            href="/changer-mot-de-passe"
+            onClick={onNavigate}
+            className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            Changer mon mot de passe
+          </Link>
+          <form action={seDeconnecterAction}>
+            <button
+              type="submit"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Se déconnecter
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  utilisateur,
+  anneeEnCours,
+}: {
+  children: React.ReactNode;
+  utilisateur: InfoUtilisateurShell;
+  anneeEnCours: string | null;
+}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -122,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       {/* Barre latérale ordinateur */}
       <aside className="no-print hidden w-64 shrink-0 border-r bg-card p-3 lg:flex lg:flex-col">
-        <SidebarNav pathname={pathname} />
+        <SidebarNav pathname={pathname} utilisateur={utilisateur} />
       </aside>
 
       {/* Zone principale */}
@@ -140,6 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SheetTitle className="sr-only">Menu principal Remedia</SheetTitle>
                 <SidebarNav
                   pathname={pathname}
+                  utilisateur={utilisateur}
                   onNavigate={() => setMobileOpen(false)}
                 />
               </SheetContent>
@@ -153,10 +214,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>{APP_IDENTITY.sousTitre}</span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="rounded-full bg-secondary px-2.5 py-1 font-medium text-secondary-foreground">
-              Année scolaire : à configurer
-            </span>
+          <div className="flex items-center gap-2 text-xs">
+            <Badge variant="secondary">
+              Année : {anneeEnCours ?? "Non définie"}
+            </Badge>
+            <Badge variant="outline" className="hidden sm:inline-flex">
+              {LIBELLE_ROLE[utilisateur.role]}
+            </Badge>
           </div>
         </header>
 

@@ -4,6 +4,12 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 2 — Authentification, sessions révocables et contrôle des rôles
+- Intégration d'Auth.js v5 (`next-auth`) par identifiant et mot de passe haché (`bcryptjs`), avec suivi en base des sessions (`Session`) et des tentatives de connexion (`TentativeConnexion`).
+- Verrouillage automatique du compte après N échecs consécutifs configurables et extraction de l'IP réelle derrière proxy (`X-Forwarded-For` / `X-Real-IP`).
+- Page `/connexion`, page `/changer-mot-de-passe` (obligatoire à la première connexion si `doitChangerMotDePasse = true`), déconnexion avec révocation de session en base et journalisation `Log`.
+- Protection des routes (`src/proxy.ts`), vérification serveur immédiate de révocation (`getSessionActive`), masquage des onglets d'administration pour `UTILISATEUR` et garde `/admin` pour `ADMIN`/`DELEGUE`.
+
 ### Étape 1 — Schéma Prisma complet, sécurité et données de test
 - Modélisation complète dans `prisma/schema.prisma` (utilisateurs, sessions révocables, tentatives de connexion, logs, années scolaires, paramètres, départements, enseignants, matières, cours planifiés, créneaux horaires, séances, tuteurs, apprenants avec code structuré `REM-AAAA-XXXX`, historique de statut/classe, présences, examens, évaluations, notes, sauvegardes, corbeille logique).
 - Centralisation des permissions serveur (`src/lib/permissions.ts`), audit sécurisé (`src/lib/audit.ts`), paramètres typés (`src/lib/parametres.ts`) et générateur de codes structurés (`src/lib/id-generator.ts`).

@@ -1,10 +1,23 @@
+import { StatutApprenant } from "@prisma/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { exigerUtilisateurPage } from "@/lib/auth-server";
 import { APP_IDENTITY, CLASSES_LISTE, CLASSES_PRIORITAIRES } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
+import { NON_SUPPRIME, prisma } from "@/lib/prisma";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const utilisateur = await exigerUtilisateurPage();
   const aujourdHui = formaterDate(new Date());
+
+  const [nbApprenantsActifs, nbSeances] = await Promise.all([
+    prisma.apprenant.count({
+      where: { ...NON_SUPPRIME, statut: StatutApprenant.ACTIF },
+    }),
+    prisma.seance.count({
+      where: { ...NON_SUPPRIME },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -14,7 +27,7 @@ export default function HomePage() {
             Tableau de bord — {APP_IDENTITY.nom}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {APP_IDENTITY.sousTitre} ({APP_IDENTITY.signature})
+            Bienvenue, {utilisateur.prenom} {utilisateur.nom} · {APP_IDENTITY.sousTitre}
           </p>
         </div>
         <Badge variant="secondary" className="w-fit">
@@ -25,11 +38,21 @@ export default function HomePage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardHeader>
-            <CardDescription>Socle applicatif</CardDescription>
-            <CardTitle>Étape 0 opérationnelle</CardTitle>
+            <CardDescription>Authentification & Rôles</CardDescription>
+            <CardTitle>Étape 2 opérationnelle</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Interface responsive (360 / 768 / 1280 px), thème CRECK et polices locales hors ligne.
+            Session révocable en base active pour @{utilisateur.identifiant} ({utilisateur.role}).
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardDescription>Apprenants actifs (seed)</CardDescription>
+            <CardTitle>{nbApprenantsActifs} apprenants</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            {nbSeances} séances enregistrées en base PostgreSQL.
           </CardContent>
         </Card>
 
@@ -49,21 +72,11 @@ export default function HomePage() {
 
         <Card>
           <CardHeader>
-            <CardDescription>Base de données</CardDescription>
-            <CardTitle>En attente (Étape 1)</CardTitle>
+            <CardDescription>Prochaine étape</CardDescription>
+            <CardTitle>Référentiel pédagogique</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Le schéma Prisma complet et les données de test seront ajoutés à la prochaine étape.
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardDescription>Authentification</CardDescription>
-            <CardTitle>En attente (Étape 2)</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Auth.js v5, sessions révocables en base et rôles ADMIN / DELEGUE / UTILISATEUR.
+            Départements, enseignants, matières, cours et créneaux horaires (Étape 3).
           </CardContent>
         </Card>
       </div>

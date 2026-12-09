@@ -28,11 +28,24 @@ Copy-Item .env.example .env
 # 2. Installer les dépendances
 npm install
 
-# 3. Lancer le serveur de développement
+# 3. Appliquer les migrations et charger les données de test
+npx prisma migrate dev
+npm run prisma:seed
+
+# 4. Lancer le serveur de développement
 npm run dev
 ```
 
 L'application est alors accessible sur [http://localhost:3000](http://localhost:3000).
+
+### Comptes de démonstration (seed)
+
+| Identifiant | Mot de passe par défaut | Rôle | Remarque |
+| :--- | :--- | :--- | :--- |
+| `admin` | `SEED_ADMIN_PASSWORD` dans `.env` (ou `Admin@2026!`) | `ADMIN` | Accès complet |
+| `delegue` | `Delegue@2026!` | `DELEGUE` | Lecture seule admin + rapports |
+| `utilisateur` | `User@2026!` | `UTILISATEUR` | Métier uniquement |
+| `nouveau` | `Bienvenue@2026!` | `UTILISATEUR` | Changement de mot de passe forcé |
 
 ## Vérifications et tests
 
