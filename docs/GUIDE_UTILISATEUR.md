@@ -27,4 +27,17 @@ Dans le menu latéral, ouvrez **Cours & Créneaux** (4 onglets) :
    - Sur la ligne du cours, cliquez sur **+ Créneau** pour ajouter un ou plusieurs jours/horaires (les heures peuvent varier d'un jour à l'autre, avec une salle optionnelle).
    - Remedia bloque automatiquement tout chevauchement pour un **même enseignant**, une **même salle** ou des **classes partageant des élèves** (par exemple *3ème* et *3èmeALL*, *PS* et *PC*, *TS* et *TD*).
 
-*(Les sections Apprenants, Emploi du temps, Appel, Notes et Exports sont ajoutées au fil des prochaines étapes.)*
+---
+
+## 3. Gérer les tuteurs et inscrire un apprenant (`/tuteurs`, `/apprenants`)
+
+1. **Tuteurs (`/tuteurs`)** : consultez ou ajoutez les parents et responsables légaux (un même tuteur peut suivre plusieurs apprenants).
+2. **Inscrire un apprenant (`/apprenants`)** :
+   - Cliquez sur **Inscrire un apprenant**.
+   - Remedia génère automatiquement un identifiant structuré (ex. `REM-2026-0104`).
+   - Le **matricule scolaire** est facultatif le jour de l'inscription et peut être ajouté ou complété plus tard (il reste unique lorsqu'il est saisi).
+   - Si vous cochez une condition médicale, les **détails médicaux** sont obligatoires (ils restent confidentiels et ne sont jamais écrits dans les logs).
+   - Vous pouvez choisir un **tuteur existant** ou en créer un **nouveau directement dans le formulaire**.
+3. **Historique de classe et de statut** : ouvrez la fiche d'un apprenant (icône œil ou clic sur son ID) pour consulter son historique chronologique complet. Lors d'un changement de classe ou de statut (`ACTIF`, `SUSPENDU`, `EXCLU`), un motif peut être précisé.
+
+*(Les sections Emploi du temps, Appel, Notes et Exports sont ajoutées aux prochaines étapes.)*

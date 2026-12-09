@@ -4,6 +4,11 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 4 — Tuteurs, apprenants et historique
+- Page `/tuteurs` (DataTable avec recherche, tri, pagination, compteur d'apprenants suivis, CRUD et suppression logique sécurisée).
+- Page `/apprenants` et fiche `/apprenants/[id]` : inscription avec génération transactionnelle du code structuré `REM-AAAA-XXXX`, création inline de tuteur, validation conditionnelle `malade` / `detailsMaladie`, matricule scolaire optionnel unique, détection visuelle des homonymes, suivi `HistoriqueApprenant` et mise à la corbeille groupée avec présences/notes.
+- Tests Vitest sur les schémas Zod (`apprenants-validators.test.ts`) et mise à jour de `docs/GUIDE_UTILISATEUR.md`.
+
 ### Étape 3 — Référentiel pédagogique et créneaux horaires
 - Composant réutilisable `DataTable` basé sur TanStack Table (recherche, filtres, tri par colonne, pagination, responsive).
 - Sélecteur global d'année scolaire dans la barre supérieure et verrouillage automatique en lecture seule sur les années clôturées pour les non-administrateurs.
