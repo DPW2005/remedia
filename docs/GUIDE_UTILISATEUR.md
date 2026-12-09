@@ -40,4 +40,23 @@ Dans le menu latéral, ouvrez **Cours & Créneaux** (4 onglets) :
    - Vous pouvez choisir un **tuteur existant** ou en créer un **nouveau directement dans le formulaire**.
 3. **Historique de classe et de statut** : ouvrez la fiche d'un apprenant (icône œil ou clic sur son ID) pour consulter son historique chronologique complet. Lors d'un changement de classe ou de statut (`ACTIF`, `SUSPENDU`, `EXCLU`), un motif peut être précisé.
 
-*(Les sections Emploi du temps, Appel, Notes et Exports sont ajoutées aux prochaines étapes.)*
+---
+
+## 4. Consulter et imprimer l'emploi du temps (`/emploi-du-temps`)
+
+- La grille à double entrée affiche les **classes** en lignes et les **jours de la semaine** en colonnes (lundi à samedi, dimanche uniquement si une séance y est programmée).
+- Les cours de tronc commun (ex. *3ème* pour *3èmeALL* / *3èmeESP*, *PS* pour *PC* / *PD*, *TS* pour *TC* / *TD*) apparaissent automatiquement sur les lignes des filières correspondantes.
+- Utilisez les boutons **Précédente**, **Aujourd'hui** et **Suivante** pour changer de semaine, filtrez par classe/enseignant/département, ou cliquez sur **Imprimer** pour obtenir une vue imprimable.
+- Sur téléphone, faites défiler horizontalement : la colonne des classes reste figée.
+
+---
+
+## 5. Générer les séances et faire l'appel (`/seances`, `/appel/[seanceId]`)
+
+1. Dans **Séances & Appel**, cliquez sur **Générer des séances**, choisissez la période et éventuellement un cours précis. Relancer la génération sur la même période ne crée jamais de doublon.
+2. Pour reporter ou modifier une séance (date, horaires, salle), cliquez sur l'icône crayon ; Remedia bloque tout conflit d'enseignant, de classe ou de salle. Pour annuler une séance, choisissez le statut **Annulée** et saisissez le motif obligatoire.
+3. Cliquez sur **Appel** (ou directement sur un cours dans l'emploi du temps) pour ouvrir la feuille d'appel :
+   - Tous les apprenants **ACTIF**s concernés (y compris les spécialisations d'un tronc commun) sont listés automatiquement.
+   - Marquez chaque élève **Présent**, **Absent** ou **Justifié** (avec motif obligatoire), ou utilisez **Tous présents**, puis cliquez sur **Enregistrer l'appel**.
+
+*(Les sections Notes, Examens et Exports sont ajoutées à l'étape suivante.)*

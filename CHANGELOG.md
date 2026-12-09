@@ -2,7 +2,13 @@
 
 Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — COMTI) sont consignées dans ce fichier.
 
-## [Non publié]
+## [0.1.0-demo-11-dec] — Jalon Démonstration
+
+### Étape 5 — Séances, emploi du temps et appel des présences
+- Page `/seances` : génération idempotente de séances sur période depuis les créneaux horaires, modification/report sur place avec contrôle anti-chevauchement, annulation avec motif obligatoire, suppression logique groupée.
+- Page `/emploi-du-temps` : grille double entrée classes × jours (lundi–samedi, dimanche conditionnel), prise en charge du tronc commun, navigation par semaine, filtres (classe, enseignant, département), vue imprimable et colonne figée sur mobile.
+- Page `/appel/[seanceId]` : feuille d'appel mobile-first listant automatiquement les apprenants `ACTIF`s (tronc commun inclus), statuts `PRESENT` / `ABSENT` / `ABSENT_JUSTIFIE` (motif obligatoire), bouton « Tous présents », calcul en direct du taux de présence et passage automatique de `PLANIFIEE` à `TENUE`.
+- Tests Vitest (`seances.test.ts`, `presences.test.ts`) et mise à jour de `docs/GUIDE_UTILISATEUR.md`.
 
 ### Étape 4 — Tuteurs, apprenants et historique
 - Page `/tuteurs` (DataTable avec recherche, tri, pagination, compteur d'apprenants suivis, CRUD et suppression logique sécurisée).
