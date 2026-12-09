@@ -1,0 +1,46 @@
+# Dépendances
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+
+# Sauvegardes, exports et fichiers de base locaux
+backups/
+exports/
+*.dump
+*.sql
+*.sql.gz
+*.db
+*.sqlite
+*.sqlite3
+
+# Certificats, clés et volumes Docker / Caddy / rclone
+caddy/data/
+caddy/config/
+*.pem
+*.crt
+*.key
+rclone/
+rclone.conf
+docker-volumes/
+
+# Imports réels (ne jamais committer de vraies données)
+imports/
+!prisma/templates/
+
+# Logs et artefacts de test
+*.log
+npm-debug.log*
+coverage/
+playwright-report/
+test-results/
+
+# OS / Éditeur
+.DS_Store
+Thumbs.db
