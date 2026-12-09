@@ -11,8 +11,8 @@ out/
 !.env.example
 
 # Sauvegardes, exports et fichiers de base locaux
-backups/
-exports/
+/backups/
+/exports/
 *.dump
 *.sql
 !prisma/migrations/**/*.sql

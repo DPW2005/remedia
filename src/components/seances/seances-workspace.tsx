@@ -5,7 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { StatutSeance } from "@prisma/client";
-import { CalendarPlus, ClipboardCheck, Pencil, Trash2 } from "lucide-react";
+import {
+  CalendarPlus,
+  ClipboardCheck,
+  FileSpreadsheet,
+  FileText,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   genererSeancesAction,
@@ -102,6 +109,12 @@ export function SeancesWorkspace({
 
   // Suppression
   const [aSupprimer, setASupprimer] = useState<SeanceDto | null>(null);
+
+  // Modal export présences par période
+  const [modalExportOuverte, setModalExportOuverte] = useState(false);
+  const [expDebut, setExpDebut] = useState(dateAujourdHuiIso);
+  const [expFin, setExpFin] = useState(dateAujourdHuiIso);
+  const [expClasse, setExpClasse] = useState("TOUTES");
 
   const donneesFiltrees = useMemo(() => {
     return seances.filter((s) => {
@@ -340,6 +353,14 @@ export function SeancesWorkspace({
               <option value="REPORTEE">Reportée</option>
               <option value="ANNULEE">Annulée</option>
             </select>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setModalExportOuverte(true)}
+            >
+              <FileText className="h-4 w-4" />
+              Exporter présences
+            </Button>
             {!lectureSeule && (
               <Button
                 type="button"
@@ -544,6 +565,74 @@ export function SeancesWorkspace({
               onClick={confirmerSuppression}
             >
               Supprimer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Export présences par période */}
+      <Dialog open={modalExportOuverte} onOpenChange={setModalExportOuverte}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Exporter les présences sur une période</DialogTitle>
+            <DialogDescription>
+              Génère une liste consolidée au format PDF ou Excel aux couleurs du CRECK.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-deb">Du</Label>
+                <Input
+                  id="exp-deb"
+                  type="date"
+                  value={expDebut}
+                  onChange={(e) => setExpDebut(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="exp-fin">Au</Label>
+                <Input
+                  id="exp-fin"
+                  type="date"
+                  value={expFin}
+                  onChange={(e) => setExpFin(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-classe">Classe (optionnel)</Label>
+              <select
+                id="exp-classe"
+                value={expClasse}
+                onChange={(e) => setExpClasse(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
+              >
+                <option value="TOUTES">Toutes les classes</option>
+                {CLASSES_LISTE.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" asChild>
+              <a
+                href={`/api/exports/presences?dateDebut=${expDebut}&dateFin=${expFin}&classe=${encodeURIComponent(expClasse)}&format=pdf`}
+              >
+                <FileText className="h-4 w-4" />
+                Télécharger PDF
+              </a>
+            </Button>
+            <Button type="button" asChild>
+              <a
+                href={`/api/exports/presences?dateDebut=${expDebut}&dateFin=${expFin}&classe=${encodeURIComponent(expClasse)}&format=xlsx`}
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Télécharger Excel
+              </a>
             </Button>
           </DialogFooter>
         </DialogContent>

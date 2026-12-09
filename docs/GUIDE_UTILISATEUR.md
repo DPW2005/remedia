@@ -59,4 +59,15 @@ Dans le menu latéral, ouvrez **Cours & Créneaux** (4 onglets) :
    - Tous les apprenants **ACTIF**s concernés (y compris les spécialisations d'un tronc commun) sont listés automatiquement.
    - Marquez chaque élève **Présent**, **Absent** ou **Justifié** (avec motif obligatoire), ou utilisez **Tous présents**, puis cliquez sur **Enregistrer l'appel**.
 
-*(Les sections Notes, Examens et Exports sont ajoutées à l'étape suivante.)*
+---
+
+## 6. Saisir les notes, consulter les résultats et exporter (`/examens`)
+
+1. **Examens & Évaluations** : créez un examen (ex. *Séquence 2*), puis ajoutez les évaluations par cours (matière-classe).
+2. **Saisie des notes** : cliquez sur **Saisir les notes** sur une évaluation. Saisissez une note sur 20 (décimales autorisées). Laissez la case vide si la note est manquante (une case vide est distincte de `0`).
+3. **Résultats d'un examen par classe** : cliquez sur **Résultats par classe** puis choisissez la classe. Remedia affiche les notes par matière (y compris le tronc commun), la moyenne pondérée par coefficients, le rang (ex aequo gérés : 1, 1, 3…) et la décision (**Admis** / **Refusé** selon le seuil configuré). Les apprenants ayant au moins une note manquante apparaissent en haut du tableau avec la mention **Incomplet**.
+4. **Relevé individuel** : ouvrez la fiche d'un apprenant (`/apprenants/[id]`) pour consulter sa synthèse de présence et son relevé de notes par examen.
+5. **Exports PDF et Excel** :
+   - **Listes de présence** : par séance depuis la feuille d'appel, ou par période depuis **Séances & Appel** (*Exporter présences*).
+   - **Emploi du temps hebdomadaire** : boutons **PDF** et **Excel** sur `/emploi-du-temps`.
+   - **Évaluation & Résultats d'examen par classe** : boutons **Export PDF** et **Export Excel** en haut de chaque vue.

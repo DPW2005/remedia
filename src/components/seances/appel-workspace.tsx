@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { StatutPresence, StatutSeance } from "@prisma/client";
-import { ArrowLeft, CheckCheck, Save } from "lucide-react";
+import { ArrowLeft, CheckCheck, FileSpreadsheet, FileText, Save } from "lucide-react";
 import { toast } from "sonner";
 import { enregistrerAppelAction } from "@/actions/seances";
 import { Badge } from "@/components/ui/badge";
@@ -132,7 +132,21 @@ export function AppelWorkspace({
             </p>
           </div>
         </div>
-        <Badge variant="secondary">{seance.statut}</Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/exports/presences?seanceId=${seance.id}&format=pdf`}>
+              <FileText className="h-4 w-4" />
+              Export PDF
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/exports/presences?seanceId=${seance.id}&format=xlsx`}>
+              <FileSpreadsheet className="h-4 w-4" />
+              Export Excel
+            </a>
+          </Button>
+          <Badge variant="secondary">{seance.statut}</Badge>
+        </div>
       </div>
 
       {/* Résumé temps réel */}

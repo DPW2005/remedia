@@ -1,0 +1,226 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, FileSpreadsheet, FileText, Save } from "lucide-react";
+import { toast } from "sonner";
+import { enregistrerNotesEvaluationAction } from "@/actions/examens";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import type { ClasseNom } from "@/lib/constants";
+import { calculerStatsEvaluation } from "@/lib/services/notes.service";
+
+export interface ApprenantNoteDto {
+  id: string;
+  nom: string;
+  prenom: string;
+  classe: ClasseNom;
+  noteInitiale: number | null;
+}
+
+export function SaisieNotesWorkspace({
+  evaluation,
+  apprenants,
+  lectureSeule,
+}: {
+  evaluation: {
+    id: string;
+    examenId: string;
+    examenNom: string;
+    matiereNom: string;
+    classe: ClasseNom;
+    coefficient: number;
+    enseignantNomComplet: string;
+  };
+  apprenants: ApprenantNoteDto[];
+  lectureSeule: boolean;
+}) {
+  const router = useRouter();
+  const [enCours, startTransition] = useTransition();
+  const [erreur, setErreur] = useState<string | null>(null);
+
+  const [valeurs, setValeurs] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const a of apprenants) {
+      init[a.id] = a.noteInitiale !== null ? String(a.noteInitiale) : "";
+    }
+    return init;
+  });
+
+  const stats = useMemo(() => {
+    const nums = apprenants.map((a) => {
+      const brut = (valeurs[a.id] ?? "").replace(",", ".").trim();
+      if (!brut) return null;
+      const n = Number(brut);
+      return Number.isFinite(n) ? n : null;
+    });
+    return calculerStatsEvaluation(nums);
+  }, [apprenants, valeurs]);
+
+  function enregistrer(e: React.FormEvent) {
+    e.preventDefault();
+    setErreur(null);
+    startTransition(async () => {
+      const notes = apprenants.map((a) => ({
+        apprenantId: a.id,
+        valeur: (valeurs[a.id] ?? "").trim(),
+      }));
+      const res = await enregistrerNotesEvaluationAction({
+        evaluationId: evaluation.id,
+        notes,
+      });
+      if (!res.ok) {
+        setErreur(res.erreur ?? "Enregistrement impossible.");
+        return;
+      }
+      toast.success(res.message);
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Button asChild variant="outline" size="icon" aria-label="Retour aux examens">
+            <Link href="/examens">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+              {evaluation.matiereNom} ({evaluation.classe}) — {evaluation.examenNom}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Coeff. {evaluation.coefficient} · {evaluation.enseignantNomComplet} · Laisser vide
+              si note manquante (distinct de 0)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=pdf`}>
+              <FileText className="h-4 w-4" />
+              Export PDF
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=xlsx`}>
+              <FileSpreadsheet className="h-4 w-4" />
+              Export Excel
+            </a>
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Card>
+          <CardHeader className="p-3.5">
+            <CardDescription>Notes saisies</CardDescription>
+            <CardTitle>
+              {stats.saisies} / {apprenants.length}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="p-3.5">
+            <CardDescription>Manquantes</CardDescription>
+            <CardTitle className={stats.manquantes > 0 ? "text-amber-700" : undefined}>
+              {stats.manquantes}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="p-3.5">
+            <CardDescription>Moyenne</CardDescription>
+            <CardTitle>
+              {stats.moyenne !== null ? `${stats.moyenne.toFixed(2)} / 20` : "—"}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="p-3.5">
+            <CardDescription>Min / Max</CardDescription>
+            <CardTitle>
+              {stats.min !== null && stats.max !== null
+                ? `${stats.min} / ${stats.max}`
+                : "—"}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+
+      {erreur && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {erreur}
+        </div>
+      )}
+
+      <form onSubmit={enregistrer}>
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Tableau de saisie rapide ({apprenants.length} apprenants)</CardTitle>
+              <CardDescription>
+                Valeurs autorisées de 0 à 20 (décimales acceptées).
+              </CardDescription>
+            </div>
+            {!lectureSeule && apprenants.length > 0 && (
+              <Button type="submit" disabled={enCours}>
+                <Save className="h-4 w-4" />
+                {enCours ? "Enregistrement..." : "Enregistrer les notes"}
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="divide-y p-0">
+            {apprenants.length === 0 ? (
+              <p className="p-6 text-sm text-muted-foreground">
+                Aucun apprenant actif inscrit dans les classes concernées.
+              </p>
+            ) : (
+              apprenants.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="font-medium">
+                      {a.nom} {a.prenom}
+                    </p>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{a.id}</span>
+                      <Badge variant="outline">{a.classe}</Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="20"
+                      disabled={lectureSeule}
+                      placeholder="Manquante"
+                      value={valeurs[a.id] ?? ""}
+                      onChange={(e) =>
+                        setValeurs((prev) => ({ ...prev, [a.id]: e.target.value }))
+                      }
+                      className="w-32 text-right font-mono"
+                    />
+                    <span className="text-xs text-muted-foreground">/ 20</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </form>
+    </div>
+  );
+}

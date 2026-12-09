@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { StatutSeance } from "@prisma/client";
-import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -98,6 +98,9 @@ export function EmploiDuTempsWorkspace({
     return JOURS_SEMAINE.find((j) => j.numero === numero)?.libelle ?? `Jour ${numero}`;
   }
 
+  const semaineLundiIso = joursDates[0]?.dateIso ?? semaineAujourdHuiIso;
+  const exportQuery = `semaine=${encodeURIComponent(semaineLundiIso)}&classe=${encodeURIComponent(filtreClasse)}&enseignantId=${encodeURIComponent(filtreEnseignant)}&departementId=${encodeURIComponent(filtreDepartement)}`;
+
   return (
     <div className="space-y-5">
       {/* En-tête impression uniquement */}
@@ -140,6 +143,18 @@ export function EmploiDuTempsWorkspace({
           <Button type="button" variant="default" size="sm" onClick={() => window.print()}>
             <Printer className="h-4 w-4" />
             Imprimer
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/exports/emploi-du-temps?${exportQuery}&format=pdf`}>
+              <FileText className="h-4 w-4" />
+              PDF
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/exports/emploi-du-temps?${exportQuery}&format=xlsx`}>
+              <FileSpreadsheet className="h-4 w-4" />
+              Excel
+            </a>
           </Button>
         </div>
       </div>

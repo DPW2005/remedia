@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — COMTI) sont consignées dans ce fichier.
 
+## [Non publié]
+
+### Étape 6 — Examens, notes, résultats par classe et exports PDF/Excel
+- Gestion des examens et évaluations (`/examens`) et saisie rapide des notes (`/examens/[examenId]/evaluations/[evaluationId]`) avec distinction entre `0` et note manquante (`null`).
+- Calcul des résultats d'examen par classe (`/examens/[examenId]/resultats`) : moyenne pondérée par coefficients, gestion du tronc commun, classement standard avec ex aequo (`1, 1, 3`), apprenants incomplets placés en haut, décision `Admis` / `Refusé` selon le seuil paramétré.
+- Relevé de notes et synthèse de présence intégrés sur la fiche apprenant (`/apprenants/[id]`).
+- Exports **PDF (`pdfmake` avec accents UTF-8 et logo CRECK)** et **Excel (`exceljs`)** sur 4 routes dédiées : listes de présence (par séance et par période), emploi du temps hebdomadaire, résultats d'évaluation et résultats d'examen par classe.
+- Tests Vitest (`notes.test.ts`) et finalisation du guide utilisateur (`docs/GUIDE_UTILISATEUR.md`).
+
 ## [0.1.0-demo-11-dec] — Jalon Démonstration
 
 ### Étape 5 — Séances, emploi du temps et appel des présences
