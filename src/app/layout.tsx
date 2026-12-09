@@ -10,6 +10,11 @@ export const metadata: Metadata = {
     template: `%s | ${APP_IDENTITY.nom}`,
   },
   description: `${APP_IDENTITY.nom} : ${APP_IDENTITY.sousTitre}. ${APP_IDENTITY.signature}.`,
+  icons: {
+    icon: [{ url: "/logo.png" }],
+    shortcut: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({
