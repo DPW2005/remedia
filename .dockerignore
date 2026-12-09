@@ -1,0 +1,46 @@
+# Dépendances et builds locaux
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Git et CI
+.git/
+.github/
+
+# Secrets et variables locales
+.env
+.env.*
+!.env.example
+
+# Données locales, sauvegardes et logs
+backups/
+exports/
+imports/
+caddy/data/
+caddy/config/
+rclone/
+rclone.conf
+docker-volumes/
+*.dump
+*.sql.gz
+*.db
+*.sqlite
+*.sqlite3
+*.log
+npm-debug.log*
+*.pem
+*.crt
+*.key
+
+# Docs volumineux non nécessaires à l'image
+docs/
+CAHIER_DES_CHARGES.md
+CHANGELOG.md
+
+# OS / Éditeur
+.DS_Store
+Thumbs.db
