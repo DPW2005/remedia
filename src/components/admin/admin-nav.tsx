@@ -15,6 +15,7 @@ interface AdminTabDef {
 const ONGLETS_ADMIN: AdminTabDef[] = [
   { href: "/admin/utilisateurs", label: "Utilisateurs", permission: "admin:utilisateurs:lire" },
   { href: "/admin/logs", label: "Logs", permission: "admin:logs:lire" },
+  { href: "/admin/sauvegardes", label: "Sauvegardes", permission: "admin:sauvegardes:etat" },
   { href: "/admin/annee-scolaire", label: "Année scolaire", permission: "admin:annee_scolaire:gerer" },
   { href: "/admin/corbeille", label: "Corbeille", permission: "admin:corbeille:lire" },
   { href: "/admin/anomalies", label: "Anomalies", permission: "admin:anomalies:lire" },

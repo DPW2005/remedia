@@ -1,0 +1,93 @@
+name: remedia
+
+services:
+  remedia-db:
+    image: postgres:17-alpine
+    container_name: remedia-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-remedia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+      POSTGRES_DB: ${POSTGRES_DB:-remedia}
+      TZ: Africa/Douala
+    volumes:
+      - remedia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-remedia} -d ${POSTGRES_DB:-remedia}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - remedia-internal
+
+  remedia-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: remedia-app:latest
+    container_name: remedia-app
+    restart: unless-stopped
+    depends_on:
+      remedia-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-remedia}:${POSTGRES_PASSWORD}@remedia-db:5432/${POSTGRES_DB:-remedia}?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET requis}
+      AUTH_URL: ${AUTH_URL:-https://${APP_HOST:-localhost}}
+      APP_HOST: ${APP_HOST:-localhost}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      DEPLOYMENT_TARGET: docker
+      TZ: Africa/Douala
+      SEED_ADMIN_IDENTIFIANT: ${SEED_ADMIN_IDENTIFIANT:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-ChangerCeMotDePasse123!}
+      SEED_ADMIN_NOM: ${SEED_ADMIN_NOM:-ADMIN}
+      SEED_ADMIN_PRENOM: ${SEED_ADMIN_PRENOM:-CCRN}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_COUNT: ${BACKUP_RETENTION_COUNT:-14}
+      RCLONE_REMOTE: ${RCLONE_REMOTE:-}
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+      CADDY_ROOT_CERT_PATH: /caddy-data/caddy/pki/authorities/local/root.crt
+    volumes:
+      - remedia_backups:/backups
+      - remedia_caddy_data:/caddy-data:ro
+      - remedia_rclone:/config/rclone:ro
+      - ./public/logo.png:/app/public/logo.png
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - remedia-internal
+
+  remedia-caddy:
+    image: caddy:2.9-alpine
+    container_name: remedia-caddy
+    restart: unless-stopped
+    depends_on:
+      remedia-app:
+        condition: service_healthy
+    environment:
+      APP_HOST: ${APP_HOST:-localhost}
+      TZ: Africa/Douala
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - remedia_caddy_data:/data
+      - remedia_caddy_config:/config
+    networks:
+      - remedia-internal
+
+volumes:
+  remedia_pgdata:
+  remedia_backups:
+  remedia_caddy_data:
+  remedia_caddy_config:
+  remedia_rclone:
+
+networks:
+  remedia-internal:
+    driver: bridge

@@ -59,4 +59,9 @@
 
 - Générez en un clic un bilan **mensuel**, **trimestriel**, **annuel** ou **personnalisé** aux formats **PDF** et **Excel** pour présentation au bureau du CRECK.
 
-*(La section Sauvegardes & restauration est ajoutée à l'étape finale.)*
+## 11. Sauvegardes et restauration (`/admin/sauvegardes`)
+
+- **ADMIN** : consulte l'historique des sauvegardes (date, taille, type `AUTOMATIQUE` ou `MANUELLE`, état local, état synchronisation Drive), déclenche **Sauvegarder maintenant**, télécharge un fichier `.dump` ou lance une **restauration** avec double confirmation (saisie du mot `RESTAURER`). Une sauvegarde automatique de sécurité est toujours créée avant toute restauration.
+- **DELEGUE** : consulte uniquement l'état de la dernière sauvegarde.
+- Le bouton **Certificat racine HTTPS** permet de télécharger `remedia-root-ca.crt` pour les appareils du réseau local.
+- Sur l'environnement de test **Vercel**, les sauvegardes locales et Drive sont désactivées proprement (message explicite affiché).

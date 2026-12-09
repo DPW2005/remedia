@@ -164,26 +164,27 @@ async function effacerDonneesTest() {
 }
 
 async function seedAdminProductionSeulement() {
-  const identifiant = process.env.SEED_ADMIN_IDENTIFIANT || "admin";
-  const motDePasse = process.env.SEED_ADMIN_PASSWORD || "ChangerCeMotDePasse123!";
-  const nom = process.env.SEED_ADMIN_NOM || "ADMIN";
-  const prenom = process.env.SEED_ADMIN_PRENOM || "CCRN";
+  const nbAdmins = await prisma.utilisateur.count({ where: { role: Role.ADMIN } });
+  if (nbAdmins === 0) {
+    const identifiant = process.env.SEED_ADMIN_IDENTIFIANT || "admin";
+    const motDePasse = process.env.SEED_ADMIN_PASSWORD || "ChangerCeMotDePasse123!";
+    const nom = process.env.SEED_ADMIN_NOM || "ADMIN";
+    const prenom = process.env.SEED_ADMIN_PRENOM || "CCRN";
 
-  const hash = await bcrypt.hash(motDePasse, 12);
+    const hash = await bcrypt.hash(motDePasse, 12);
 
-  await prisma.utilisateur.upsert({
-    where: { identifiant },
-    update: {},
-    create: {
-      identifiant,
-      nom,
-      prenom,
-      motDePasseHash: hash,
-      role: Role.ADMIN,
-      actif: true,
-      doitChangerMotDePasse: true,
-    },
-  });
+    await prisma.utilisateur.create({
+      data: {
+        identifiant,
+        nom,
+        prenom,
+        motDePasseHash: hash,
+        role: Role.ADMIN,
+        actif: true,
+        doitChangerMotDePasse: true,
+      },
+    });
+  }
 
   for (const [cle, val] of Object.entries(PARAMETRES_DEFAUT)) {
     const ser = serialiserParametre(val);
@@ -191,6 +192,20 @@ async function seedAdminProductionSeulement() {
       where: { cle },
       update: {},
       create: { cle, valeur: ser.valeur, type: ser.type },
+    });
+  }
+
+  const nbAnnees = await prisma.anneeScolaire.count();
+  if (nbAnnees === 0) {
+    const now = new Date();
+    const y = now.getUTCMonth() >= 8 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+    await prisma.anneeScolaire.create({
+      data: {
+        libelle: `${y}-${y + 1}`,
+        dateDebut: dateUtc(y, 9, 1),
+        dateFin: dateUtc(y + 1, 6, 30),
+        statut: StatutAnneeScolaire.EN_COURS,
+      },
     });
   }
 }

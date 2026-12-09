@@ -2,7 +2,15 @@
 
 Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — COMTI) sont consignées dans ce fichier.
 
-## [Non publié]
+## [1.0.0] — Livraison complète
+
+### Étape 11 — Sauvegardes, Docker Compose, Caddy HTTPS, E2E et Guides
+- `/admin/sauvegardes`, `/api/backups/[id]/download` : sauvegardes `pg_dump` compressées (`remedia_AAAA-MM-JJ_HHMM.dump`), rotation, synchronisation `rclone` Google Drive, restauration avec double confirmation (`RESTAURER`) et sauvegarde préalable automatique ; désactivation propre sur Vercel.
+- `/api/certificat` : distribution en réseau local du certificat racine Caddy (`remedia-root-ca.crt`).
+- `Dockerfile`, `compose.yaml` (projet `remedia` : `remedia-db`, `remedia-app`, `remedia-caddy`), `caddy/Caddyfile` (`tls internal`, HSTS prudent, redirection HTTP → HTTPS sauf `/api/certificat`), tâches planifiées `crond` (sauvegarde 02h00, purge logs/corbeille et détection anomalies 03h00).
+- Scripts d'exploitation et de diagnostic (`docker-entrypoint.sh`, `backup.sh`, `restore.sh`, `maintenance.ts`, `export-caddy-ca.ps1/.sh`, `healthcheck-install.ps1`).
+- Recette E2E Playwright (`playwright.config.ts`, `tests/e2e/recette.spec.ts` incluant 360 / 768 / 1280 px).
+- Rédaction complète de `docs/GUIDE_DEPLOIEMENT.md` (12 chapitres dont passation COMTI), `docs/ARCHITECTURE_ET_REPRISE.md`, `docs/GUIDE_ADMINISTRATEUR.md` et `README.md`.
 
 ### Étape 10 — Import en masse Excel, Statistiques d'activité et Rapports périodiques
 - `/admin/import` & `/api/import/modele` : téléchargement du modèle Excel 3 feuilles, prévisualisation avec erreurs ligne par ligne, détection de doublons, import transactionnel strict ou partiel (Apprenants, Tuteurs, Notes).
