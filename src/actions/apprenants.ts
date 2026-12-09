@@ -125,6 +125,7 @@ export async function enregistrerApprenantAction(
       const matriculeExistant = await prisma.apprenant.findFirst({
         where: {
           matriculeScolaire: { equals: d.matriculeScolaire, mode: "insensitive" },
+          anneeScolaireId: d.anneeScolaireId,
           ...NON_SUPPRIME,
           ...(d.id ? { NOT: { id: d.id } } : {}),
         },

@@ -28,4 +28,21 @@
 
 - Définissez le **seuil d'admission** aux examens (10/20 par défaut), les **jours de cours**, les **classes actives**, le nom de la commission, les durées de conservation (logs et corbeille), les seuils de verrouillage et le **logo** (`/public/logo.png`).
 
-*(Les sections Année scolaire, Corbeille, Anomalies, Import Excel, Activité, Rapports et Sauvegardes sont ajoutées aux étapes suivantes.)*
+## 5. Année scolaire & passage de fin d'année (`/admin/annee-scolaire`)
+
+- Ouvrez une nouvelle année scolaire (en clôturant automatiquement l'année précédente si besoin) ; une seule année peut être **En cours** à la fois.
+- Une année **Clôturée** est figée en lecture seule pour les utilisateurs et délégués.
+- La procédure de **Passage** permet de reconduire les matières, cours et créneaux, et de reconduire individuellement les apprenants actifs en choisissant leur nouvelle classe (les autres sont archivés).
+
+## 6. Corbeille (`/admin/corbeille`)
+
+- Retrouvez tous les éléments supprimés logiquement avec leur auteur, date et délai restant avant purge (30 jours par défaut).
+- **Restaurer** remet l'élément et ses dépendances supprimées dans le même lot (ex. un apprenant avec ses présences et notes).
+- Seul l'**ADMIN** peut restaurer, supprimer définitivement ou lancer la purge des éléments expirés (le **DELEGUE** consulte en lecture seule).
+
+## 7. Anomalies (`/admin/anomalies`)
+
+- Détection automatique filtrable des incohérences : séances passées sans appel, apprenants sans tuteur, doublons possibles, évaluations incomplètes, enseignants ou cours sans créneau, classes actives sans cours, apprenants malades sans détails.
+- Chaque ligne propose un lien **Corriger** vers la fiche concernée.
+
+*(Les sections Import Excel, Activité, Rapports et Sauvegardes sont ajoutées aux étapes suivantes.)*

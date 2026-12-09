@@ -4,6 +4,13 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 9 — Année scolaire, Corbeille et Anomalies
+- Migration PostgreSQL `20261209163800_matricule_par_annee` pour autoriser la reconduction du même matricule scolaire sur une nouvelle année.
+- `/admin/annee-scolaire` : ouverture/clôture d'année scolaire et procédure de passage (reconduction des matières/cours/créneaux et passage individuel des apprenants vers leur nouvelle classe).
+- `/admin/corbeille` : liste des suppressions logiques, restauration avec gestion des dépendances par `lotSuppressionId`, suppression définitive et purge automatique des éléments expirés.
+- `/admin/anomalies` : détection automatique et filtrable des 7 catégories d'anomalies métier avec liens directs vers les fiches à corriger.
+- Tests Vitest (`anomalies.test.ts`) et mise à jour de `docs/GUIDE_ADMINISTRATEUR.md`.
+
 ### Étape 8 — Administration : Utilisateurs, Logs, Paramètres et Sessions/Sécurité
 - Barre de navigation dédiée `/admin/*` filtrée dynamiquement selon les permissions serveur du rôle connecté.
 - `/admin/utilisateurs` : gestion complète pour `ADMIN` (création, édition, activation/désactivation, suppression, réinitialisation mot de passe avec révocation de session) et lecture seule pour `DELEGUE`.
