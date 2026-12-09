@@ -68,7 +68,7 @@ describe("règles de sécurité d'authentification", () => {
     expect(estCompteVerrouille(r5.verrouilleJusqua, new Date("2026-12-09T12:16:00Z"))).toBe(false);
   });
 
-  it("extrait la première adresse IP depuis X-Forwarded-For derrière Caddy", () => {
+  it("extrait la première adresse IP depuis X-Forwarded-For si un proxy est présent", () => {
     const headers = new Headers({
       "x-forwarded-for": "192.168.1.42, 172.18.0.2",
       "x-real-ip": "172.18.0.2",

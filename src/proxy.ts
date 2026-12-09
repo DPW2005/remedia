@@ -7,7 +7,6 @@ const { auth } = NextAuth(authConfig);
 const ROUTES_PUBLIQUES = new Set([
   "/connexion",
   "/api/health",
-  "/api/certificat",
 ]);
 
 export const proxy = auth((req) => {

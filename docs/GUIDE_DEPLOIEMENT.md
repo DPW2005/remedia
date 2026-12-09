@@ -46,8 +46,9 @@ Ce guide est rédigé pour un membre de la **COMTI** qui déploie ou reprend **R
    - `POSTGRES_DB` : `remedia`
    - `AUTH_SECRET` : secret aléatoire de 32+ caractères généré ci-dessus
    - `APP_HOST` : **adresse IP fixe du poste Windows** sur le réseau local (ex. `192.168.1.50`) ou nom local (ex. `remedia.local`)
-   - `AUTH_URL` : `https://192.168.1.50` (doit correspondre exactement à `https://$APP_HOST`)
-   - `COOKIE_SECURE` : `true` (obligatoire en HTTPS derrière Caddy)
+   - `APP_PORT` : `3000` (port HTTP exposé sur le poste hôte)
+   - `AUTH_URL` : `http://192.168.1.50:3000` (doit correspondre exactement à `http://$APP_HOST:$APP_PORT`)
+   - `COOKIE_SECURE` : `false` (obligatoire en HTTP direct pour conserver les cookies de session sur le réseau local)
    - `DEPLOYMENT_TARGET` : `docker`
    - `TZ` : `Africa/Douala`
    - `SEED_ADMIN_IDENTIFIANT` / `SEED_ADMIN_PASSWORD` / `SEED_ADMIN_NOM` / `SEED_ADMIN_PRENOM` : identifiants initiaux du premier administrateur
@@ -74,14 +75,14 @@ Pour que les téléphones et ordinateurs retrouvent toujours Remedia à la même
 
 *(Déposez éventuellement le logo du CRECK dans `public\logo.png` avant le lancement.)*
 
-Lancez toute la pile (Base `remedia-db`, Application `remedia-app`, Proxy HTTPS `remedia-caddy`) en une seule commande :
+Lancez toute la pile (Base `remedia-db` et Application `remedia-app`) en une seule commande :
 
 ```powershell
 docker compose up -d --build
 ```
 
 *Résultat attendu* :
-- Les 3 conteneurs démarrent (`remedia-db`, `remedia-app`, `remedia-caddy`).
+- Les 2 conteneurs démarrent (`remedia-db`, `remedia-app`).
 - `remedia-app` applique automatiquement les migrations Prisma, crée le premier compte administrateur (avec changement de mot de passe exigé à la première connexion) et active les tâches planifiées.
 
 Vérifiez l'état complet de l'installation :
@@ -90,55 +91,24 @@ Vérifiez l'état complet de l'installation :
 .\scripts\healthcheck-install.ps1
 ```
 
-Connectez-vous ensuite avec l'identifiant et le mot de passe définis dans `SEED_ADMIN_*` et changez immédiatement le mot de passe comme demandé à l'écran.
+Connectez-vous ensuite sur `http://<APP_HOST>:3000` avec l'identifiant et le mot de passe définis dans `SEED_ADMIN_*` et changez immédiatement le mot de passe comme demandé à l'écran.
 
 ---
 
-## 5. HTTPS avec Caddy : certificat racine sur chaque appareil
+## 5. Accès direct en HTTP sur le réseau local
 
-Caddy protège le trafic réseau local en HTTPS grâce à son autorité de certification locale (`tls internal`), stockée dans le volume persistant `remedia_caddy_data`. Seuls les ports **80** et **443** de `remedia-caddy` sont exposés.
+L'application est servie directement en **HTTP** sur le port **3000** (`http://<APP_HOST>:3000`, exemple : `http://192.168.1.50:3000`), sans certificat à installer sur les téléphones ni sur les ordinateurs.
 
-### Récupérer le certificat racine
-
-- **Méthode A (depuis n'importe quel appareil du réseau local)** : ouvrez `http://<APP_HOST>/api/certificat` (exemple : `http://192.168.1.50/api/certificat`). Le navigateur télécharge `remedia-root-ca.crt`.
-- **Méthode B (depuis le poste serveur Windows)** :
-  ```powershell
-  .\scripts\export-caddy-ca.ps1
-  ```
-  Le fichier `remedia-root-ca.crt` est copié dans le dossier courant.
-
-### Installer le certificat une fois sur chaque appareil
-
-- **Windows** :
-  1. Double-cliquez sur `remedia-root-ca.crt` → **Installer le certificat...**
-  2. Choisissez **Ordinateur local** (ou Utilisateur actuel) → **Placer tous les certificats dans le magasin suivant** → **Parcourir** → **Autorités de certification racines de confiance**.
-  3. Validez puis redémarrez le navigateur.
-- **macOS** :
-  1. Double-cliquez sur `remedia-root-ca.crt` pour l'ajouter dans **Trousseaux d'accès** (*Système*).
-  2. Ouvrez l'entrée **Caddy Local Authority** → section **Se fier** → sélectionnez **Toujours approuver**.
-- **Android** :
-  1. Téléchargez le certificat via `http://<APP_HOST>/api/certificat`.
-  2. Ouvrez **Paramètres → Sécurité → Chiffrement et identifiants → Installer un certificat → Certificat CA** et sélectionnez le fichier téléchargé.
-- **iOS / iPadOS (Safari)** :
-  1. Téléchargez via Safari sur `http://<APP_HOST>/api/certificat` (*Autoriser* le profil).
-  2. Ouvrez **Réglages → Profil téléchargé → Installer**.
-  3. Puis allez dans **Réglages → Général → Informations → Réglages des certificats** et activez la confiance totale pour **Caddy Local Authority**.
-
-### Vérification et gestion des alertes
-
-- Ouvrez `https://<APP_HOST>` : le navigateur affiche le cadenas fermé sans avertissement.
-- **Si un avertissement apparaît** : vérifiez que vous accédez bien à l'adresse exacte définie dans `APP_HOST` (et non `localhost` depuis un autre poste) et que le certificat est bien placé dans *Autorités de certification racines de confiance*.
-- **Renouvellement / Expiration** : Caddy renouvelle automatiquement le certificat feuille avant expiration. Le volume `remedia_caddy_data` préserve l'AC racine lors des mises à jour de l'application afin de ne pas réinstaller le certificat sur les appareils.
+- Pour qu'un appareil du réseau local reste connecté, vérifiez que `COOKIE_SECURE="false"` et `AUTH_URL="http://<APP_HOST>:3000"` sont bien configurés dans `.env`.
 
 ---
 
 ## 6. Accès réseau local et pare-feu Windows
 
-Sur le poste hôte Windows, autorisez les ports TCP **80** et **443** sur le réseau privé :
+Sur le poste hôte Windows, autorisez le port TCP **3000** sur le réseau privé :
 
 ```powershell
-New-NetFirewallRule -DisplayName "Remedia HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private
-New-NetFirewallRule -DisplayName "Remedia HTTPS" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "Remedia HTTP 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private
 ```
 
 Assurez-vous que le profil réseau Windows est réglé sur **Privé** (et non Public).
@@ -193,9 +163,9 @@ Assurez-vous que le profil réseau Windows est réglé sur **Privé** (et non Pu
 docker exec remedia-app /app/scripts/backup.sh
 
 # 2. Récupérer la nouvelle version du code
-git pull origin main
+git pull origin picsou
 
-# 3. Reconstruire et redémarrer (les volumes remedia_pgdata et remedia_caddy_data sont préservés)
+# 3. Reconstruire et redémarrer (le volume remedia_pgdata est préservé)
 docker compose up -d --build
 ```
 
@@ -212,7 +182,7 @@ docker exec -it remedia-app /app/scripts/restore.sh /backups/<fichier_avant_maj>
 
 ## 9. Exploitation courante et surveillance
 
-- **Coupure de courant** : les 3 services ont `restart: unless-stopped`. Dès que Windows et Docker Desktop redémarrent, `remedia-db`, `remedia-app` et `remedia-caddy` redémarrent automatiquement.
+- **Coupure de courant** : les 2 services ont `restart: unless-stopped`. Dès que Windows et Docker Desktop redémarrent, `remedia-db` et `remedia-app` redémarrent automatiquement.
 - **Vérification rapide de l'état** :
   ```powershell
   .\scripts\healthcheck-install.ps1
@@ -233,8 +203,8 @@ docker exec -it remedia-app /app/scripts/restore.sh /backups/<fichier_avant_maj>
 
 | Problème | Cause probable | Solution |
 | :--- | :--- | :--- |
-| Application inaccessible depuis un téléphone | Pare-feu Windows ou mauvaise IP `APP_HOST` | Ouvrir les ports 80/443 en profil **Privé** ; vérifier `ipconfig` et `APP_HOST` dans `.env` |
-| Avertissement certificat HTTPS dans le navigateur | Certificat racine non installé ou accès par une autre IP/nom | Installer `remedia-root-ca.crt` dans *Autorités racines de confiance* ; accéder via `https://<APP_HOST>` |
+| Application inaccessible depuis un téléphone | Pare-feu Windows ou mauvaise IP `APP_HOST` | Ouvrir le port TCP `3000` en profil **Privé** ; vérifier `ipconfig`, `APP_HOST` et `http://<APP_HOST>:3000` |
+| Déconnexion immédiate juste après la page de connexion | `COOKIE_SECURE` resté à `true` en HTTP | Vérifier `COOKIE_SECURE="false"` et `AUTH_URL="http://<APP_HOST>:3000"` dans `.env`, puis relancer `docker compose up -d remedia-app` |
 | `remedia-db` ne démarre pas | Port/volume verrouillé ou `POSTGRES_PASSWORD` modifié après init | Vérifier `docker compose logs remedia-db` ; ne pas changer `POSTGRES_PASSWORD` dans `.env` sans `ALTER USER` en base |
 | Sauvegarde en échec | Disque plein ou `rclone.conf` expiré | Vérifier l'espace disque via `healthcheck-install.ps1` ; ré-authentifier `rclone` si erreur Drive |
 | Mot de passe administrateur perdu | Compte verrouillé ou mot de passe oublié | Réinitialiser via `docker exec -it remedia-app /opt/remedia-tools/node_modules/.bin/tsx -e "..."` ou demander à un autre `ADMIN` de réinitialiser dans `/admin/utilisateurs` |
@@ -259,7 +229,7 @@ Pour déployer une version de démonstration en ligne sur Vercel :
    npx prisma migrate deploy
    npm run prisma:seed
    ```
-5. **Limites sur Vercel** : Caddy n'est pas utilisé (HTTPS natif Vercel) ; les sauvegardes locales (`pg_dump`), la synchronisation `rclone` et la mise à jour du logo par téléversement sont automatiquement désactivées (message explicite affiché).
+5. **Limites sur Vercel** : les sauvegardes locales (`pg_dump`), la synchronisation `rclone` et la mise à jour du logo par téléversement sont automatiquement désactivées (message explicite affiché).
 
 ---
 
