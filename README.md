@@ -6,7 +6,7 @@
 
 ## Présentation
 
-**Remedia** est l'application web interne de gestion des cours de remise à niveau pour la CCRN (Commission des Cours de Remises à Niveau du CRECK, paroisse Saint Pierre de Kong, Yaoundé, Cameroun). Elle fonctionne hors ligne sur un ordinateur de bureau Windows via Docker Compose et est accessible en HTTPS sur le réseau local depuis les ordinateurs et les téléphones.
+**Remedia** est l'application web interne de gestion des cours de remise à niveau pour la CCRN (Commission des Cours de Remises à Niveau du CRECK, paroisse Saint Pierre de Kong, Yaoundé, Cameroun). Elle fonctionne hors ligne sur un ordinateur de bureau Windows via Docker Compose et est accessible en HTTP sur le réseau local (`http://<IP>:3000`) depuis les ordinateurs et les téléphones.
 
 ## Stack technique
 
@@ -15,8 +15,8 @@
 - **Base de données** : PostgreSQL 17/18 + Prisma ORM
 - **Authentification** : Auth.js v5 (identifiant / mot de passe `bcryptjs`, sessions révocables en base, verrouillage anti-bruteforce)
 - **Validation & Exports** : Zod (client & serveur), `exceljs` (Excel), `pdfmake` (PDF)
-- **Proxy HTTPS local** : Caddy (`tls internal`)
-- **Tests** : Vitest (48 tests unitaires) et Playwright (recette E2E & responsive 360 / 768 / 1280 px)
+- **Accès réseau local** : HTTP direct via Docker Compose (port `3000`)
+- **Tests** : Vitest (52 tests unitaires) et Playwright (recette E2E & responsive 360 / 768 / 1280 px)
 
 ## Lancement rapide en production (Docker Compose)
 
@@ -70,7 +70,7 @@ npm run build      # Compilation de production (mode standalone)
 
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR.md) — prise en main quotidienne (cours, apprenants, emploi du temps, appel, notes, exports).
 - [Guide administrateur](docs/GUIDE_ADMINISTRATEUR.md) — utilisateurs, logs, sessions, paramètres, année scolaire, corbeille, anomalies, import, activité, rapports, sauvegardes.
-- [Guide de déploiement](docs/GUIDE_DEPLOIEMENT.md) — installation complète sous Windows + Docker Compose, HTTPS Caddy, rclone Drive, Vercel et passation COMTI.
+- [Guide de déploiement](docs/GUIDE_DEPLOIEMENT.md) — installation complète sous Windows + Docker Compose (HTTP port 3000), rclone Drive, Vercel et passation COMTI.
 - [Architecture et reprise](docs/ARCHITECTURE_ET_REPRISE.md) — schéma des composants, modèle de données et évolution du code.
 
 ## Structure du projet
@@ -80,5 +80,4 @@ npm run build      # Compilation de production (mode standalone)
 - `src/lib/` : logique partagée (`constants.ts`, `dates.ts`, permissions, sécurité, services métier)
 - `prisma/` : schéma de base de données, migrations, seed fictif et modèle Excel
 - `scripts/` : entrypoint Docker, sauvegarde `pg_dump`/`rclone`, restauration, maintenance, diagnostic
-- `caddy/` : configuration Caddy HTTPS locale (`tls internal`)
 - `tests/` : tests unitaires Vitest et scénario de recette Playwright

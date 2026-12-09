@@ -9,16 +9,10 @@
 ```text
   [Téléphones & PC du réseau local]
                  │
-         HTTPS (443) / HTTP (80 -> 443, sauf /api/certificat)
+           HTTP (port 3000)
                  ▼
   ┌──────────────────────────────────────┐
-  │  remedia-caddy (Caddy tls internal)  │  ← Seuls ports 80 & 443 exposés
-  │  Volume persistant: remedia_caddy_*  │
-  └──────────────────┬───────────────────┘
-                     │ HTTP interne (port 3000)
-                     ▼
-  ┌──────────────────────────────────────┐
-  │  remedia-app (Next.js standalone)    │  ← Tâches planifiées (crond) :
+  │  remedia-app (Next.js standalone)    │  ← Port 3000 exposé · crond :
   │  Auth.js v5 · Zod · Prisma · pdfmake │     • 02h00 pg_dump + rclone Drive
   │  Volume: remedia_backups, rclone     │     • 03h00 purge logs/corbeille
   └──────────────────┬───────────────────┘

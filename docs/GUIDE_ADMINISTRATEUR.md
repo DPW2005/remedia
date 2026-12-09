@@ -20,7 +20,7 @@
 
 ## 3. Sessions et sécurité (`/admin/sessions`)
 
-- Visualisez toutes les sessions actives (appareil, adresse IP transmise par Caddy, début, dernière activité).
+- Visualisez toutes les sessions actives (appareil, adresse IP, début, dernière activité).
 - Cliquez sur **Révoquer** pour déconnecter immédiatement un appareil (effet à sa prochaine requête).
 - Débloquez manuellement les comptes verrouillés après trop d'échecs de connexion et consultez les tentatives échouées récentes.
 
@@ -63,5 +63,4 @@
 
 - **ADMIN** : consulte l'historique des sauvegardes (date, taille, type `AUTOMATIQUE` ou `MANUELLE`, état local, état synchronisation Drive), déclenche **Sauvegarder maintenant**, télécharge un fichier `.dump` ou lance une **restauration** avec double confirmation (saisie du mot `RESTAURER`). Une sauvegarde automatique de sécurité est toujours créée avant toute restauration.
 - **DELEGUE** : consulte uniquement l'état de la dernière sauvegarde.
-- Le bouton **Certificat racine HTTPS** permet de télécharger `remedia-root-ca.crt` pour les appareils du réseau local.
 - Sur l'environnement de test **Vercel**, les sauvegardes locales et Drive sont désactivées proprement (message explicite affiché).

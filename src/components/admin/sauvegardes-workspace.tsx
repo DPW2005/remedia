@@ -13,7 +13,6 @@ import {
   Download,
   HardDriveDownload,
   RotateCcw,
-  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -115,14 +114,6 @@ export function SauvegardesWorkspace({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {!estVercel && (
-            <Button asChild variant="outline" size="sm">
-              <a href="/api/certificat">
-                <ShieldCheck className="h-4 w-4" />
-                Certificat racine HTTPS
-              </a>
-            </Button>
-          )}
           {peutGerer && !estVercel && (
             <Button type="button" disabled={enCours} onClick={lancerSauvegarde}>
               <DatabaseBackup className="h-4 w-4" />

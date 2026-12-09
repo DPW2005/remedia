@@ -4,7 +4,12 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [1.0.0] — Livraison complète
 
-### Étape 11 — Sauvegardes, Docker Compose, Caddy HTTPS, E2E et Guides
+### Branche `picsou` — Mode HTTP direct (sans Caddy)
+- Suppression du reverse proxy Caddy (`remedia-caddy`, `caddy/Caddyfile`), de la distribution de certificat (`/api/certificat`, `scripts/export-caddy-ca.*`) et des volumes associés.
+- Exposition HTTP directe du service `remedia-app` sur le port `3000` (`${APP_PORT:-3000}:3000`), avec `COOKIE_SECURE=false` et `AUTH_URL=http://${APP_HOST:-localhost}:${APP_PORT:-3000}` par défaut.
+- Gestion du thème **Clair / Sombre / Système** (`ThemeProvider`, `ThemeToggle`, palette sombre CRECK, graphiques Recharts adaptés) et icône d'onglet reliée à `public/logo.png`.
+
+### Étape 11 — Sauvegardes, Docker Compose, E2E et Guides
 - `/admin/sauvegardes`, `/api/backups/[id]/download` : sauvegardes `pg_dump` compressées (`remedia_AAAA-MM-JJ_HHMM.dump`), rotation, synchronisation `rclone` Google Drive, restauration avec double confirmation (`RESTAURER`) et sauvegarde préalable automatique ; désactivation propre sur Vercel.
 - `/api/certificat` : distribution en réseau local du certificat racine Caddy (`remedia-root-ca.crt`).
 - `Dockerfile`, `compose.yaml` (projet `remedia` : `remedia-db`, `remedia-app`, `remedia-caddy`), `caddy/Caddyfile` (`tls internal`, HSTS prudent, redirection HTTP → HTTPS sauf `/api/certificat`), tâches planifiées `crond` (sauvegarde 02h00, purge logs/corbeille et détection anomalies 03h00).

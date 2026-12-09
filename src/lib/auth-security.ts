@@ -34,7 +34,7 @@ export const changementMotDePasseSchema = z
   });
 
 /**
- * Extrait l'adresse IP réelle du client derrière le proxy Caddy (X-Forwarded-For / X-Real-IP).
+ * Extrait l'adresse IP du client (X-Forwarded-For / X-Real-IP si présent derrière un proxy).
  */
 export function extraireAdresseIp(headers: Pick<Headers, "get">): string {
   const forwarded = headers.get("x-forwarded-for");
