@@ -34,6 +34,7 @@ services:
       - "${APP_PORT:-3000}:3000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-remedia}:${POSTGRES_PASSWORD}@remedia-db:5432/${POSTGRES_DB:-remedia}?schema=public
+      DIRECT_URL: ${DIRECT_URL:-postgresql://${POSTGRES_USER:-remedia}:${POSTGRES_PASSWORD}@remedia-db:5432/${POSTGRES_DB:-remedia}?schema=public}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET requis}
       AUTH_URL: ${AUTH_URL:-http://${APP_HOST:-localhost}:${APP_PORT:-3000}}
       APP_HOST: ${APP_HOST:-localhost}

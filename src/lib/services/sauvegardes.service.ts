@@ -15,7 +15,9 @@ export const DOSSIER_SAUVEGARDES =
   process.env.BACKUP_DIR || path.join(process.cwd(), "backups");
 
 export function estModeVercel(): boolean {
-  return process.env.DEPLOYMENT_TARGET === "vercel";
+  return (
+    process.env.DEPLOYMENT_TARGET === "vercel" || process.env.VERCEL === "1"
+  );
 }
 
 export function genererNomFichierSauvegarde(date = new Date()): string {
@@ -91,7 +93,7 @@ function appliquerRotationSauvegardes() {
 export async function executerSauvegardeLocale(type: TypeSauvegarde) {
   if (estModeVercel()) {
     throw new Error(
-      "Les sauvegardes locales et la synchronisation Drive sont désactivées dans l'environnement test Vercel.",
+      "Sauvegardes locales (pg_dump), synchronisation Google Drive (rclone) et tâches planifiées (crond) désactivées sur Vercel : utilisez les sauvegardes automatiques Supabase.",
     );
   }
 
@@ -151,7 +153,9 @@ export async function executerSauvegardeLocale(type: TypeSauvegarde) {
 
 export async function restaurerSauvegardeParId(sauvegardeId: string) {
   if (estModeVercel()) {
-    throw new Error("Restauration locale désactivée sur Vercel.");
+    throw new Error(
+      "Restauration locale (pg_restore) désactivée sur Vercel : utilisez l'interface de restauration Supabase.",
+    );
   }
 
   const dbUrl = process.env.DATABASE_URL;

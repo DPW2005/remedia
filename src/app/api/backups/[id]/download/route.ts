@@ -17,7 +17,10 @@ export async function GET(
 
   if (estModeVercel()) {
     return NextResponse.json(
-      { erreur: "Téléchargement de dumps désactivé sur Vercel." },
+      {
+        erreur:
+          "Téléchargement des fichiers .dump locaux désactivé sur Vercel (utilisez les sauvegardes Supabase).",
+      },
       { status: 400 },
     );
   }

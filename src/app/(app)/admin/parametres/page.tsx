@@ -1,6 +1,7 @@
 import { ParametresWorkspace } from "@/components/admin/parametres-workspace";
 import { exigerPermissionServeur } from "@/lib/auth-server";
 import { getParametres } from "@/lib/parametres";
+import { estModeVercel } from "@/lib/services/sauvegardes.service";
 
 export const metadata = {
   title: "Administration — Paramètres",
@@ -13,7 +14,7 @@ export default async function AdminParametresPage() {
   return (
     <ParametresWorkspace
       init={parametres}
-      estVercel={process.env.DEPLOYMENT_TARGET === "vercel"}
+      estVercel={estModeVercel()}
     />
   );
 }
