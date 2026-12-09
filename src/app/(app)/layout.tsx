@@ -1,7 +1,6 @@
-import { StatutAnneeScolaire } from "@prisma/client";
 import { AppShell } from "@/components/layout/app-shell";
+import { getAnneeScolaireCourante, getAnneesScolaires } from "@/lib/annee-scolaire";
 import { exigerUtilisateurPage } from "@/lib/auth-server";
-import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +10,10 @@ export default async function ProtectedLayout({
   children: React.ReactNode;
 }>) {
   const utilisateur = await exigerUtilisateurPage();
-
-  const anneeActive = await prisma.anneeScolaire.findFirst({
-    where: { statut: StatutAnneeScolaire.EN_COURS },
-    select: { libelle: true },
-  });
+  const [annees, anneeCourante] = await Promise.all([
+    getAnneesScolaires(),
+    getAnneeScolaireCourante(),
+  ]);
 
   return (
     <AppShell
@@ -25,7 +23,12 @@ export default async function ProtectedLayout({
         prenom: utilisateur.prenom,
         role: utilisateur.role,
       }}
-      anneeEnCours={anneeActive?.libelle ?? null}
+      anneesScolaires={annees.map((a) => ({
+        id: a.id,
+        libelle: a.libelle,
+        statut: a.statut,
+      }))}
+      anneeSelectionneeId={anneeCourante?.id ?? null}
     >
       {children}
     </AppShell>

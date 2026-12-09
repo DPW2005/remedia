@@ -4,6 +4,13 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [Non publié]
 
+### Étape 3 — Référentiel pédagogique et créneaux horaires
+- Composant réutilisable `DataTable` basé sur TanStack Table (recherche, filtres, tri par colonne, pagination, responsive).
+- Sélecteur global d'année scolaire dans la barre supérieure et verrouillage automatique en lecture seule sur les années clôturées pour les non-administrateurs.
+- Page `/cours` avec gestion complète (création, modification, suppression logique et journalisation) des Départements, Enseignants, Matières, Cours planifiés et Créneaux horaires.
+- Contrôle anti-chevauchement des créneaux côté serveur (`creneaux.service.ts`) : enseignant, classe (avec tronc commun) et salle optionnelle, couvert par tests Vitest.
+- Début de rédaction de `docs/GUIDE_UTILISATEUR.md`.
+
 ### Étape 2 — Authentification, sessions révocables et contrôle des rôles
 - Intégration d'Auth.js v5 (`next-auth`) par identifiant et mot de passe haché (`bcryptjs`), avec suivi en base des sessions (`Session`) et des tentatives de connexion (`TentativeConnexion`).
 - Verrouillage automatique du compte après N échecs consécutifs configurables et extraction de l'IP réelle derrière proxy (`X-Forwarded-For` / `X-Real-IP`).

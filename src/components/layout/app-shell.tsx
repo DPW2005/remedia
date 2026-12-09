@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { Role } from "@prisma/client";
+import { usePathname, useRouter } from "next/navigation";
+import type { Role, StatutAnneeScolaire } from "@prisma/client";
 import {
   LayoutDashboard,
   Users,
@@ -17,6 +17,7 @@ import {
   LogOut,
   KeyRound,
 } from "lucide-react";
+import { changerAnneeCouranteAction } from "@/actions/annee-cookie";
 import { seDeconnecterAction } from "@/actions/auth";
 import { RemediaLogo } from "@/components/brand/remedia-logo";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,12 @@ export interface InfoUtilisateurShell {
   nom: string;
   prenom: string;
   role: Role;
+}
+
+export interface OptionAnneeScolaire {
+  id: string;
+  libelle: string;
+  statut: StatutAnneeScolaire;
 }
 
 const NAV_METIER: NavItem[] = [
@@ -169,14 +176,25 @@ function SidebarNav({
 export function AppShell({
   children,
   utilisateur,
-  anneeEnCours,
+  anneesScolaires,
+  anneeSelectionneeId,
 }: {
   children: React.ReactNode;
   utilisateur: InfoUtilisateurShell;
-  anneeEnCours: string | null;
+  anneesScolaires: OptionAnneeScolaire[];
+  anneeSelectionneeId: string | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [enCoursAnnee, startTransition] = useTransition();
+
+  function handleChangerAnnee(nouvelId: string) {
+    startTransition(async () => {
+      await changerAnneeCouranteAction(nouvelId);
+      router.refresh();
+    });
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background lg:flex-row">
@@ -215,9 +233,26 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2 text-xs">
-            <Badge variant="secondary">
-              Année : {anneeEnCours ?? "Non définie"}
-            </Badge>
+            {anneesScolaires.length > 0 ? (
+              <label className="flex items-center gap-1.5">
+                <span className="hidden text-muted-foreground sm:inline">Année :</span>
+                <select
+                  aria-label="Sélectionner l'année scolaire"
+                  value={anneeSelectionneeId ?? ""}
+                  disabled={enCoursAnnee}
+                  onChange={(e) => handleChangerAnnee(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-secondary px-2 text-xs font-medium text-secondary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {anneesScolaires.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.libelle} {a.statut === "CLOTUREE" ? "(Clôturée)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <Badge variant="secondary">Année : Non définie</Badge>
+            )}
             <Badge variant="outline" className="hidden sm:inline-flex">
               {LIBELLE_ROLE[utilisateur.role]}
             </Badge>
