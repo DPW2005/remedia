@@ -211,25 +211,45 @@ docker exec -it remedia-app /app/scripts/restore.sh /backups/<fichier_avant_maj>
 
 ---
 
-## 11. Version test sur Vercel
+## 11. Version test sur Vercel avec Supabase (PostgreSQL)
 
-Pour déployer une version de démonstration en ligne sur Vercel :
+Pour déployer une version de démonstration en ligne sur **Vercel** reliée à une base **Supabase** :
 
-1. Créez une base PostgreSQL hébergée (**Neon** ou **Supabase**).
-2. Importez le dépôt privé `remedia` dans Vercel.
-3. Configurez les variables d'environnement dans Vercel :
-   - `DATABASE_URL` : URL PostgreSQL de Neon/Supabase
-   - `AUTH_SECRET` : secret aléatoire 32+ caractères
-   - `AUTH_URL` : URL Vercel (ex. `https://remedia-demo.vercel.app`)
-   - `COOKIE_SECURE` : `true`
-   - `DEPLOYMENT_TARGET` : `vercel`
-   - `TZ` : `Africa/Douala`
-4. Appliquez les migrations et le seed depuis votre poste avec `DATABASE_URL` pointant vers la base hébergée :
+1. **Créer la base Supabase** :
+   - Créez un projet Supabase (région proche, ex. Europe Ouest).
+   - Ouvrez **Project Settings → Database → Connection string** et notez les **deux** URLs PostgreSQL :
+     - **Transaction pooler (port `6543`)** → pour `DATABASE_URL` (utilisée par l'application serverless Vercel), en ajoutant `?pgbouncer=true&connection_limit=1` ;
+     - **Direct connection (port `5432`)** → pour `DIRECT_URL` (utilisée par `prisma migrate deploy`).
+2. **Importer le dépôt dans Vercel** :
+   - Importez le dépôt GitHub privé `remedia` (branche souhaitée, ex. `picsou` ou `main`).
+   - Vercel exécute automatiquement `prisma generate` lors de l'installation (`postinstall`) puis avant le build (`prisma generate && next build`).
+3. **Liste complète des variables d'environnement à renseigner sur Vercel** (*Project Settings → Environment Variables*) :
+
+   | Variable | Obligatoire | Valeur / Exemple | Rôle |
+   | :--- | :--- | :--- | :--- |
+   | `DATABASE_URL` | Oui | `postgresql://postgres.[REF]:[MDP]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1` | Connexion poolée pour l'application |
+   | `DIRECT_URL` | Oui | `postgresql://postgres:[MDP]@db.[REF].supabase.co:5432/postgres` | Connexion directe pour Prisma (`migrate deploy`) |
+   | `AUTH_SECRET` | Oui | Chaîne aléatoire 32+ caractères (`openssl rand -base64 32`) | Signature des sessions Auth.js v5 |
+   | `AUTH_URL` | Oui | `https://votre-projet.vercel.app` | URL canonique HTTPS du déploiement Vercel |
+   | `COOKIE_SECURE` | Oui | `true` | Active les cookies `__Secure-` sur HTTPS |
+   | `DEPLOYMENT_TARGET` | Oui | `vercel` | Désactive les fonctions serveur local (complété par `VERCEL=1`) |
+   | `TZ` | Recommandé | `Africa/Douala` | Cohérence horaire des dates, logs et relevés |
+   | `SEED_ADMIN_IDENTIFIANT` | Si seed ponctuel | `admin` | Identifiant du premier administrateur |
+   | `SEED_ADMIN_PASSWORD` | Si seed ponctuel | Mot de passe fort | Mot de passe initial (à changer à la 1ère connexion) |
+   | `SEED_ADMIN_NOM` | Si seed ponctuel | `ADMIN` | Nom du compte initial |
+   | `SEED_ADMIN_PRENOM` | Si seed ponctuel | `CCRN` | Prénom du compte initial |
+   | `SEED_ADMIN_ONLY` | Si seed ponctuel | `true` (base vierge) ou `false` (données démo) | Choisit entre admin seul ou jeu de démonstration |
+
+4. **Appliquer les migrations (dont l'activation RLS) et initialiser la base Supabase** depuis votre poste (avec `DATABASE_URL` et `DIRECT_URL` pointant temporairement vers Supabase) :
    ```powershell
    npx prisma migrate deploy
    npm run prisma:seed
    ```
-5. **Limites sur Vercel** : les sauvegardes locales (`pg_dump`), la synchronisation `rclone` et la mise à jour du logo par téléversement sont automatiquement désactivées (message explicite affiché).
+   - La migration `enable_rls_public_tables` active **Row Level Security (RLS)** sans politique sur toutes les tables du schéma `public` : l'API REST/PostgREST de Supabase (`anon` et `authenticated`) n'expose donc aucune donnée, tandis que Prisma (connecté avec le rôle propriétaire `postgres`) conserve un accès complet.
+5. **Fonctions désactivées automatiquement sur Vercel** :
+   - Sauvegardes locales (`pg_dump`), restauration (`pg_restore`) et téléchargement `.dump` (`/admin/sauvegardes`) : désactivés avec message explicite renvoyant vers les sauvegardes automatiques Supabase.
+   - Synchronisation Google Drive (`rclone`) et tâches planifiées serveur (`crond` 02h00 / 03h00 : sauvegarde automatique et purge/détection nocturne) : désactivées (utilisez les boutons de purge manuelle dans Journaux / Corbeille si besoin).
+   - Mise à jour du logo `/public/logo.png` depuis l'interface : désactivée (le système de fichiers Vercel est éphémère ; remplacez `public/logo.png` directement dans Git).
 
 ---
 

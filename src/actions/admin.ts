@@ -9,6 +9,7 @@ import { exigerPermissionServeur } from "@/lib/auth-server";
 import { serialiserParametre } from "@/lib/parametres";
 import { prisma } from "@/lib/prisma";
 import { purgerLogsExpires } from "@/lib/services/maintenance.service";
+import { estModeVercel } from "@/lib/services/sauvegardes.service";
 import {
   creerUtilisateurSchema,
   modifierUtilisateurSchema,
@@ -308,7 +309,7 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
 export async function televerserLogoAction(formData: FormData): Promise<ResultatAction> {
   try {
     const admin = await exigerPermissionServeur("admin:parametres:gerer");
-    if (process.env.DEPLOYMENT_TARGET === "vercel") {
+    if (estModeVercel()) {
       return {
         ok: false,
         erreur:

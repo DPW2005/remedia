@@ -4,10 +4,11 @@ Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — 
 
 ## [1.0.0] — Livraison complète
 
-### Branche `picsou` — Mode HTTP direct (sans Caddy)
+### Branche `picsou` — Mode HTTP direct & Préparation Vercel/Supabase
 - Suppression du reverse proxy Caddy (`remedia-caddy`, `caddy/Caddyfile`), de la distribution de certificat (`/api/certificat`, `scripts/export-caddy-ca.*`) et des volumes associés.
 - Exposition HTTP directe du service `remedia-app` sur le port `3000` (`${APP_PORT:-3000}:3000`), avec `COOKIE_SECURE=false` et `AUTH_URL=http://${APP_HOST:-localhost}:${APP_PORT:-3000}` par défaut.
 - Gestion du thème **Clair / Sombre / Système** (`ThemeProvider`, `ThemeToggle`, palette sombre CRECK, graphiques Recharts adaptés) et icône d'onglet reliée à `public/logo.png`.
+- Préparation Vercel + Supabase : ajout de `directUrl = env("DIRECT_URL")` dans `prisma/schema.prisma`, `postinstall: "prisma generate"` et `build: "prisma generate && next build"`, garde-fous unifiés (`estModeVercel()` gérant `DEPLOYMENT_TARGET=vercel` et `VERCEL=1`), migration `enable_rls_public_tables` activant RLS sans politique sur toutes les tables `public`, et documentation complète dans `.env.example` et `docs/GUIDE_DEPLOIEMENT.md`.
 
 ### Étape 11 — Sauvegardes, Docker Compose, E2E et Guides
 - `/admin/sauvegardes`, `/api/backups/[id]/download` : sauvegardes `pg_dump` compressées (`remedia_AAAA-MM-JJ_HHMM.dump`), rotation, synchronisation `rclone` Google Drive, restauration avec double confirmation (`RESTAURER`) et sauvegarde préalable automatique ; désactivation propre sur Vercel.

@@ -127,10 +127,12 @@ export function SauvegardesWorkspace({
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
-            <strong>Environnement test Vercel détecté :</strong> les sauvegardes locales sur disque
-            (<code>pg_dump</code>) et la synchronisation Google Drive (<code>rclone</code>) sont
-            désactivées sur Vercel. Utilisez les sauvegardes automatiques de votre hébergeur
-            PostgreSQL (Neon ou Supabase).
+            <strong>Environnement test Vercel détecté :</strong> les fonctions réservées au serveur
+            local — sauvegardes disque (<code>pg_dump</code> / <code>pg_restore</code>),
+            synchronisation Google Drive (<code>rclone</code>) et tâches planifiées
+            (<code>crond</code> 02h00 / 03h00) — sont désactivées sur Vercel. Utilisez les
+            sauvegardes automatiques de votre projet <strong>Supabase</strong> (et les boutons de
+            purge manuelle dans Journaux / Corbeille).
           </p>
         </div>
       )}
