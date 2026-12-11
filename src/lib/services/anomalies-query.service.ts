@@ -1,5 +1,8 @@
 import { StatutApprenant, StatutSeance } from "@prisma/client";
-import { getClassesApprenantsPourCours } from "@/lib/constants";
+import {
+  getClassesApprenantsPourCours,
+  resoudreClasseEffectiveApprenant,
+} from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import {
@@ -63,7 +66,7 @@ export async function chargerAnomaliesAnnee(
   const actifsParClasse = new Map<string, number>();
   for (const a of apprenants) {
     if (a.statut !== StatutApprenant.ACTIF) continue;
-    const cl = classeVersLibelle(a.classe);
+    const cl = resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite);
     actifsParClasse.set(cl, (actifsParClasse.get(cl) ?? 0) + 1);
   }
 
@@ -83,7 +86,7 @@ export async function chargerAnomaliesAnnee(
       prenom: a.prenom,
       dateNaissanceIso: formatDateIsoUtc(a.dateNaissance),
       matriculeScolaire: a.matriculeScolaire,
-      classe: classeVersLibelle(a.classe),
+      classe: resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite),
       statutActif: a.statut === StatutApprenant.ACTIF,
       tuteurActifPresent: Boolean(a.tuteurId && a.tuteur && !a.tuteur.deletedAt),
       malade: a.malade,

@@ -4,9 +4,9 @@ import { formaterDate } from "@/lib/dates";
 import { getParametres } from "@/lib/parametres";
 import {
   classeVersLibelle,
-  libelleVersClasse,
   NON_SUPPRIME,
   prisma,
+  whereApprenantsPourClasseCours,
 } from "@/lib/prisma";
 import {
   calculerResultatsExamenClasse,
@@ -73,7 +73,7 @@ export async function chargerResultatsExamenParClasse(
       ...NON_SUPPRIME,
       anneeScolaireId: examen.anneeScolaireId,
       statut: StatutApprenant.ACTIF,
-      classe: libelleVersClasse(classe),
+      ...whereApprenantsPourClasseCours(classe),
     },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });

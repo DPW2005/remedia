@@ -2,12 +2,12 @@ import { notFound } from "next/navigation";
 import { Role, StatutAnneeScolaire, StatutApprenant } from "@prisma/client";
 import { SaisieNotesWorkspace } from "@/components/examens/saisie-notes-workspace";
 import { exigerPermissionServeur } from "@/lib/auth-server";
-import { getClassesApprenantsPourCours } from "@/lib/constants";
+import { formaterClasseSpecialite, resoudreClasseEffectiveApprenant } from "@/lib/constants";
 import {
   classeVersLibelle,
-  libelleVersClasse,
   NON_SUPPRIME,
   prisma,
+  whereApprenantsPourClasseCours,
 } from "@/lib/prisma";
 
 export const metadata = {
@@ -41,14 +41,13 @@ export default async function SaisieNotesPage({
   }
 
   const classeCours = classeVersLibelle(ev.coursPlanifie.matiere.classe);
-  const classesConcernees = getClassesApprenantsPourCours(classeCours).map(libelleVersClasse);
 
   const apprenants = await prisma.apprenant.findMany({
     where: {
       ...NON_SUPPRIME,
       anneeScolaireId: ev.examen.anneeScolaireId,
       statut: StatutApprenant.ACTIF,
-      classe: { in: classesConcernees },
+      ...whereApprenantsPourClasseCours(classeCours),
     },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });
@@ -77,7 +76,8 @@ export default async function SaisieNotesPage({
         id: a.id,
         nom: a.nom,
         prenom: a.prenom,
-        classe: classeVersLibelle(a.classe),
+        classe: resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite),
+        classeAffichee: formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite),
         noteInitiale: notesMap.get(a.id) ?? null,
       }))}
     />

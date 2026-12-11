@@ -112,6 +112,9 @@ export default async function FicheApprenantPage({
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="secondary">{classeVersLibelle(apprenant.classe)}</Badge>
+          {apprenant.specialite && (
+            <Badge variant="outline">{apprenant.specialite}</Badge>
+          )}
           <Badge
             variant={
               apprenant.statut === "ACTIF"
@@ -218,7 +221,10 @@ export default async function FicheApprenantPage({
                 <TableRow key={h.id}>
                   <TableCell>{formaterDate(h.dateEffet)}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{classeVersLibelle(h.classe)}</Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="secondary">{classeVersLibelle(h.classe)}</Badge>
+                      {h.specialite && <Badge variant="outline">{h.specialite}</Badge>}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline">{h.statut}</Badge>

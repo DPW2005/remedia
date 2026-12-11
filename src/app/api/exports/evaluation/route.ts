@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { StatutApprenant } from "@prisma/client";
 import { exigerPermissionServeur } from "@/lib/auth-server";
-import { getClassesApprenantsPourCours } from "@/lib/constants";
-import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
+import { formaterClasseSpecialite } from "@/lib/constants";
+import {
+  classeVersLibelle,
+  NON_SUPPRIME,
+  prisma,
+  whereApprenantsPourClasseCours,
+} from "@/lib/prisma";
 import { calculerStatsEvaluation } from "@/lib/services/notes.service";
 import { genererClasseurExcel } from "@/lib/services/exports/excel-export.service";
 import { genererTableauPdf } from "@/lib/services/exports/pdf-export.service";
@@ -35,14 +40,13 @@ export async function GET(req: NextRequest) {
   }
 
   const classeCours = classeVersLibelle(ev.coursPlanifie.matiere.classe);
-  const classesConcernees = getClassesApprenantsPourCours(classeCours).map(libelleVersClasse);
 
   const apprenants = await prisma.apprenant.findMany({
     where: {
       ...NON_SUPPRIME,
       anneeScolaireId: ev.examen.anneeScolaireId,
       statut: StatutApprenant.ACTIF,
-      classe: { in: classesConcernees },
+      ...whereApprenantsPourClasseCours(classeCours),
     },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });
@@ -56,7 +60,7 @@ export async function GET(req: NextRequest) {
     return {
       id: a.id,
       nomPrenom: `${a.nom} ${a.prenom}`,
-      classe: classeVersLibelle(a.classe),
+      classe: formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite),
       note: val,
       noteTexte: val !== null ? val.toFixed(2) : "Manquante",
     };

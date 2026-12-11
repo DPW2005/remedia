@@ -1,5 +1,5 @@
 import type { Sexe, StatutApprenant } from "@prisma/client";
-import type { ClasseNom } from "@/lib/constants";
+import type { ClasseSocleNom } from "@/lib/constants";
 
 export interface TuteurDto {
   id: string;
@@ -18,7 +18,8 @@ export interface ApprenantDto {
   etablissement: string;
   dateNaissanceIso: string; // YYYY-MM-DD
   dateNaissanceFr: string; // jj/mm/aaaa
-  classe: ClasseNom;
+  classe: ClasseSocleNom;
+  specialite: string | null;
   matriculeScolaire: string | null;
   malade: boolean;
   detailsMaladie: string | null;

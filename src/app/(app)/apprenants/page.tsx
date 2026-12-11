@@ -3,6 +3,7 @@ import { ApprenantsWorkspace } from "@/components/apprenants/apprenants-workspac
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAnneeScolaireCourante } from "@/lib/annee-scolaire";
 import { exigerPermissionServeur } from "@/lib/auth-server";
+import { extraireClasseEtSpecialite } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 
@@ -54,6 +55,10 @@ export default async function ApprenantsPage() {
       estAdmin={user.role === Role.ADMIN}
       apprenants={apprenantsRaw.map((a) => {
         const tuteurActif = a.tuteur && !a.tuteur.deletedAt ? a.tuteur : null;
+        const { classe, specialite } = extraireClasseEtSpecialite(
+          classeVersLibelle(a.classe),
+          a.specialite,
+        );
         return {
           id: a.id,
           nom: a.nom,
@@ -62,7 +67,8 @@ export default async function ApprenantsPage() {
           etablissement: a.etablissement,
           dateNaissanceIso: a.dateNaissance.toISOString().slice(0, 10),
           dateNaissanceFr: formaterDate(a.dateNaissance),
-          classe: classeVersLibelle(a.classe),
+          classe,
+          specialite,
           matriculeScolaire: a.matriculeScolaire,
           malade: a.malade,
           detailsMaladie: a.detailsMaladie,

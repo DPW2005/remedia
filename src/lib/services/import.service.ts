@@ -1,6 +1,12 @@
 import { Sexe } from "@prisma/client";
 import ExcelJS from "exceljs";
-import { CLASSES_LISTE, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_LISTE,
+  extraireClasseEtSpecialite,
+  normaliserSpecialite,
+  type ClasseNom,
+  type ClasseSocleNom,
+} from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 
 export type TypeImportExcel = "APPRENANTS" | "TUTEURS" | "NOTES";
@@ -24,7 +30,8 @@ export interface ApprenantImportValide {
   prenom: string;
   sexe: Sexe;
   dateNaissanceIso: string;
-  classe: ClasseNom;
+  classe: ClasseSocleNom;
+  specialite: string | null;
   etablissement: string;
   matriculeScolaire: string | null;
   lieuResidence: string;
@@ -200,7 +207,8 @@ export function validerLignesApprenants(
     const prenom = (valeurs["prenom"] ?? "").trim();
     const sexeBrut = (valeurs["sexe"] ?? "").trim().toUpperCase();
     const dateNaissIso = normaliserDateImport(valeurs["date_naissance"] ?? "");
-    const classe = (valeurs["classe"] ?? "").trim() as ClasseNom;
+    const classeBrut = (valeurs["classe"] ?? "").trim() as ClasseNom;
+    const specialiteBrut = normaliserSpecialite(valeurs["specialite"] ?? "");
     const etablissement = (valeurs["etablissement"] ?? "").trim();
     const matricule = (valeurs["matricule_scolaire"] ?? "").trim() || null;
     const lieuResidence = (valeurs["lieu_residence"] ?? "").trim();
@@ -222,10 +230,11 @@ export function validerLignesApprenants(
       });
       continue;
     }
-    if (!(CLASSES_LISTE as readonly string[]).includes(classe)) {
-      erreurs.push({ ligne: numeroLigne, message: `Classe inconnue : « ${classe} ».` });
+    if (!(CLASSES_LISTE as readonly string[]).includes(classeBrut)) {
+      erreurs.push({ ligne: numeroLigne, message: `Classe inconnue : « ${classeBrut} ».` });
       continue;
     }
+    const { classe, specialite } = extraireClasseEtSpecialite(classeBrut, specialiteBrut);
     if (etablissement.length < 2 || lieuResidence.length < 2) {
       erreurs.push({
         ligne: numeroLigne,
@@ -294,6 +303,7 @@ export function validerLignesApprenants(
       sexe: sexeBrut as Sexe,
       dateNaissanceIso: dateNaissIso,
       classe,
+      specialite,
       etablissement,
       matriculeScolaire: matricule,
       lieuResidence,

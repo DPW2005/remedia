@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { verifierAnneeModifiable } from "@/lib/annee-scolaire";
 import { enregistrerLog } from "@/lib/audit";
 import { exigerPermissionServeur } from "@/lib/auth-server";
+import { formaterClasseSpecialite } from "@/lib/constants";
 import { genererProchainCodeApprenant } from "@/lib/id-generator";
 import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { apprenantFormSchema, tuteurSchema } from "@/lib/validators/apprenants";
@@ -184,6 +185,7 @@ export async function enregistrerApprenantAction(
             etablissement: d.etablissement,
             dateNaissance: dateNaiss,
             classe: classePrisma,
+            specialite: d.specialite,
             matriculeScolaire: d.matriculeScolaire,
             malade: d.malade,
             detailsMaladie: detailsMaladieFinal,
@@ -194,20 +196,27 @@ export async function enregistrerApprenantAction(
         });
 
         const classeChangee = existant.classe !== classePrisma;
+        const specialiteChangee = (existant.specialite ?? null) !== d.specialite;
         const statutChange = existant.statut !== d.statut;
-        if (classeChangee || statutChange) {
+        if (classeChangee || specialiteChangee || statutChange) {
+          const ancienLib = formaterClasseSpecialite(
+            classeVersLibelle(existant.classe),
+            existant.specialite,
+          );
+          const nouveauLib = formaterClasseSpecialite(d.classe, d.specialite);
           await tx.historiqueApprenant.create({
             data: {
               apprenantId: existant.id,
               anneeScolaireId: existant.anneeScolaireId,
               classe: classePrisma,
+              specialite: d.specialite,
               statut: d.statut,
               dateEffet: maintenant,
               motif:
                 d.motifChangement ??
                 [
-                  classeChangee
-                    ? `Classe : ${classeVersLibelle(existant.classe)} → ${d.classe}`
+                  classeChangee || specialiteChangee
+                    ? `Classe / spécialité : ${ancienLib} → ${nouveauLib}`
                     : null,
                   statutChange ? `Statut : ${existant.statut} → ${d.statut}` : null,
                 ]
@@ -264,6 +273,7 @@ export async function enregistrerApprenantAction(
           etablissement: d.etablissement,
           dateNaissance: dateNaiss,
           classe: classePrisma,
+          specialite: d.specialite,
           matriculeScolaire: d.matriculeScolaire,
           malade: d.malade,
           detailsMaladie: detailsMaladieFinal,
@@ -280,6 +290,7 @@ export async function enregistrerApprenantAction(
           apprenantId: app.id,
           anneeScolaireId: d.anneeScolaireId,
           classe: classePrisma,
+          specialite: d.specialite,
           statut: d.statut,
           dateEffet: maintenant,
           motif: "Inscription initiale",
@@ -292,7 +303,7 @@ export async function enregistrerApprenantAction(
 
     await enregistrerLog({
       utilisateurId: user.id,
-      message: `Inscription de l'apprenant #${creeId} (${nomNormalise} ${d.prenom}, ${d.classe})`,
+      message: `Inscription de l'apprenant #${creeId} (${nomNormalise} ${d.prenom}, ${formaterClasseSpecialite(d.classe, d.specialite)})`,
       api: "enregistrerApprenantAction",
     });
     revalidatePath("/apprenants");

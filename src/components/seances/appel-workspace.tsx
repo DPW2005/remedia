@@ -20,6 +20,7 @@ export interface ApprenantAppelDto {
   nom: string;
   prenom: string;
   classe: ClasseNom;
+  classeAffichee?: string;
   statutInitial: StatutPresence;
   motifInitial: string;
 }
@@ -235,7 +236,8 @@ export function AppelWorkspace({
                       {app.nom} {app.prenom}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      <span className="font-mono">{app.id}</span> · {app.classe}
+                      <span className="font-mono">{app.id}</span> ·{" "}
+                      {app.classeAffichee ?? app.classe}
                     </p>
                   </div>
 

@@ -331,6 +331,7 @@ model Apprenant {
   etablissement      String
   dateNaissance      DateTime        @db.Date
   classe             Classe
+  specialite         String?
   matriculeScolaire  String?
   malade             Boolean         @default(false)
   detailsMaladie     String?
@@ -351,7 +352,7 @@ model Apprenant {
   presences     Presence[]
   notes         Note[]
 
-  @@index([anneeScolaireId, classe, statut, deletedAt])
+  @@index([anneeScolaireId, classe, specialite, statut, deletedAt])
   @@index([tuteurId, deletedAt])
   @@index([nom, prenom, dateNaissance])
 }
@@ -361,6 +362,7 @@ model HistoriqueApprenant {
   apprenantId     String
   anneeScolaireId String
   classe          Classe
+  specialite      String?
   statut          StatutApprenant
   dateEffet       DateTime        @db.Date
   motif           String?

@@ -1,5 +1,9 @@
 import { Sexe, StatutApprenant, StatutPresence, StatutSeance } from "@prisma/client";
-import { CLASSES_PRIORITAIRES, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_PRIORITAIRES,
+  resoudreClasseEffectiveApprenant,
+  type ClasseNom,
+} from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { calculerSeriesMensuelles, trierClassesPrioritairesDAbord } from "./dashboard.service";
@@ -110,6 +114,7 @@ export async function chargerDonneesDashboard(params: {
           sexe: true,
           etablissement: true,
           classe: true,
+          specialite: true,
           statut: true,
           dateEnregistrement: true,
         },
@@ -133,7 +138,9 @@ export async function chargerDonneesDashboard(params: {
           },
         },
         include: {
-          apprenant: { select: { id: true, nom: true, prenom: true, classe: true } },
+          apprenant: {
+            select: { id: true, nom: true, prenom: true, classe: true, specialite: true },
+          },
         },
       }),
       prisma.seance.findMany({
@@ -174,7 +181,7 @@ export async function chargerDonneesDashboard(params: {
     if (a.sexe === Sexe.M) garcons += 1;
     else filles += 1;
 
-    const cl = classeVersLibelle(a.classe);
+    const cl = resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite);
     const cur = parClasseMap.get(cl) ?? { actifs: 0, total: 0 };
     cur.total += 1;
     if (a.statut === StatutApprenant.ACTIF) cur.actifs += 1;
@@ -211,7 +218,10 @@ export async function chargerDonneesDashboard(params: {
   >();
 
   for (const p of presences) {
-    const cl = classeVersLibelle(p.apprenant.classe);
+    const cl = resoudreClasseEffectiveApprenant(
+      classeVersLibelle(p.apprenant.classe),
+      p.apprenant.specialite,
+    );
     const list = presParClasseMap.get(cl) ?? [];
     list.push(p.statut);
     presParClasseMap.set(cl, list);
@@ -269,7 +279,7 @@ export async function chargerDonneesDashboard(params: {
   const appActifsParClasse = new Map<ClasseNom, Array<{ id: string; nom: string; prenom: string }>>();
   for (const a of apprenants) {
     if (a.statut !== StatutApprenant.ACTIF) continue;
-    const cl = classeVersLibelle(a.classe);
+    const cl = resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite);
     const list = appActifsParClasse.get(cl) ?? [];
     list.push({ id: a.id, nom: a.nom, prenom: a.prenom });
     appActifsParClasse.set(cl, list);

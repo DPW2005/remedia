@@ -25,6 +25,7 @@ describe("import Excel et détection des appels en retard", () => {
             sexe: "M",
             date_naissance: "14/05/2010",
             classe: "3ème",
+            specialite: "Chinoise",
             etablissement: "Lycée de Biyem-Assi",
             lieu_residence: "Kong",
             malade: "NON",
@@ -52,6 +53,7 @@ describe("import Excel et détection des appels en retard", () => {
             sexe: "M",
             date_naissance: "14/05/2010",
             classe: "3ème",
+            specialite: "Chinoise",
             etablissement: "Lycée de Biyem-Assi",
             lieu_residence: "Kong",
             malade: "NON",
@@ -62,6 +64,8 @@ describe("import Excel et détection des appels en retard", () => {
     );
 
     expect(apercu.valides).toHaveLength(1);
+    expect(apercu.valides[0]?.classe).toBe("3ème");
+    expect(apercu.valides[0]?.specialite).toBe("Chinoise");
     expect(apercu.erreurs).toHaveLength(1);
     expect(apercu.erreurs[0]?.ligne).toBe(3);
     expect(apercu.doublons).toHaveLength(1);

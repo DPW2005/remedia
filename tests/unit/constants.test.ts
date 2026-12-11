@@ -2,9 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   CLASSES_LISTE,
   CLASSES_PRIORITAIRES,
+  CLASSES_SOCLES,
   classesPartagentEleves,
+  extraireClasseEtSpecialite,
+  formaterClasseSpecialite,
   getClassesApprenantsPourCours,
   getClassesSuiviesParApprenant,
+  normaliserSpecialite,
+  resoudreClasseEffectiveApprenant,
+  SPECIALITES_PAR_CLASSE_SOCLE,
 } from "@/lib/constants";
 
 describe("constantes et règles de classes Remedia", () => {
@@ -57,5 +63,35 @@ describe("constantes et règles de classes Remedia", () => {
     expect(classesPartagentEleves("3èmeALL", "3èmeESP")).toBe(false);
     expect(classesPartagentEleves("PC", "PD")).toBe(false);
     expect(classesPartagentEleves("3ème", "PS")).toBe(false);
+  });
+
+  it("définit les 5 classes socles et leurs spécialités prédéfinies", () => {
+    expect(CLASSES_SOCLES).toEqual(["3ème", "PS", "PA4", "TS", "TA4"]);
+    expect(SPECIALITES_PAR_CLASSE_SOCLE["PS"]).toEqual(["C", "D"]);
+    expect(SPECIALITES_PAR_CLASSE_SOCLE["TS"]).toEqual(["C", "D"]);
+    expect(SPECIALITES_PAR_CLASSE_SOCLE["3ème"]).toEqual(["ESP", "ALL"]);
+    expect(SPECIALITES_PAR_CLASSE_SOCLE["PA4"]).toEqual(["ESP", "ALL"]);
+    expect(SPECIALITES_PAR_CLASSE_SOCLE["TA4"]).toEqual(["ESP", "ALL"]);
+  });
+
+  it("normalise, décompose et résout la classe effective selon la spécialité", () => {
+    expect(normaliserSpecialite("  all ")).toBe("ALL");
+    expect(normaliserSpecialite("Chinoise")).toBe("Chinoise");
+    expect(normaliserSpecialite("   ")).toBeNull();
+
+    expect(extraireClasseEtSpecialite("3èmeALL")).toEqual({ classe: "3ème", specialite: "ALL" });
+    expect(extraireClasseEtSpecialite("PC")).toEqual({ classe: "PS", specialite: "C" });
+    expect(extraireClasseEtSpecialite("PA4", "SES")).toEqual({ classe: "PA4", specialite: "SES" });
+
+    expect(resoudreClasseEffectiveApprenant("3ème", "ALL")).toBe("3èmeALL");
+    expect(resoudreClasseEffectiveApprenant("3ème", "ESP")).toBe("3èmeESP");
+    expect(resoudreClasseEffectiveApprenant("PS", "C")).toBe("PC");
+    expect(resoudreClasseEffectiveApprenant("TS", "D")).toBe("TD");
+    expect(resoudreClasseEffectiveApprenant("3ème", "Chinoise")).toBe("3ème");
+    expect(resoudreClasseEffectiveApprenant("PA4", "SES")).toBe("PA4");
+    expect(resoudreClasseEffectiveApprenant("PS", "Technique")).toBe("PS");
+
+    expect(formaterClasseSpecialite("3ème", "Chinoise")).toBe("3ème Chinoise");
+    expect(formaterClasseSpecialite("PS", "C")).toBe("PS C");
   });
 });

@@ -1,3 +1,4 @@
+import { formaterClasseSpecialite } from "@/lib/constants";
 import { formaterDate, formaterDateHeure } from "@/lib/dates";
 import { getParametres } from "@/lib/parametres";
 import { classeVersLibelle, prisma } from "@/lib/prisma";
@@ -109,7 +110,7 @@ export async function listerCorbeille(): Promise<{
       id: a.id,
       type: "APPRENANT",
       typeLibelle: "Apprenant",
-      libelle: `${a.id} — ${a.nom} ${a.prenom} (${classeVersLibelle(a.classe)})`,
+      libelle: `${a.id} — ${a.nom} ${a.prenom} (${formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite)})`,
       auteur: auteurDe(a.deletedBy),
       deletedAtIso: a.deletedAt!.toISOString(),
       deletedAtFr: formaterDateHeure(a.deletedAt!),

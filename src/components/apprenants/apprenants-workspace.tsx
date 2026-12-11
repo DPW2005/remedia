@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CLASSES_LISTE } from "@/lib/constants";
+import { CLASSES_SOCLES } from "@/lib/constants";
 import { ApprenantFormDialog } from "./apprenant-form-dialog";
 import type { ApprenantDto, TuteurDto } from "./types";
 
@@ -50,6 +50,8 @@ export function ApprenantsWorkspace({
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const [filtreClasse, setFiltreClasse] = useState("TOUTES");
+  const [filtreSpecialite, setFiltreSpecialite] = useState("TOUTES");
+  const [filtreEtablissement, setFiltreEtablissement] = useState("TOUS");
   const [filtreStatut, setFiltreStatut] = useState("TOUS");
 
   const [modalOuverte, setModalOuverte] = useState(false);
@@ -58,13 +60,48 @@ export function ApprenantsWorkspace({
 
   const lectureSeule = anneeCloturee && !estAdmin;
 
+  const specialitesDisponibles = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of apprenants) {
+      if (filtreClasse !== "TOUTES" && a.classe !== filtreClasse) continue;
+      const spec = a.specialite?.trim();
+      if (!spec) continue;
+      const cle = spec.toUpperCase();
+      if (!map.has(cle)) map.set(cle, spec);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "fr"));
+  }, [apprenants, filtreClasse]);
+
+  const etablissementsDisponibles = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of apprenants) {
+      const etab = a.etablissement.trim();
+      if (!etab) continue;
+      const cle = etab.toUpperCase();
+      if (!map.has(cle)) map.set(cle, etab);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "fr"));
+  }, [apprenants]);
+
   const donneesFiltrees = useMemo(() => {
     return apprenants.filter((a) => {
       if (filtreClasse !== "TOUTES" && a.classe !== filtreClasse) return false;
+      if (
+        filtreSpecialite !== "TOUTES" &&
+        (a.specialite ?? "").toUpperCase() !== filtreSpecialite.toUpperCase()
+      ) {
+        return false;
+      }
+      if (
+        filtreEtablissement !== "TOUS" &&
+        a.etablissement.trim().toUpperCase() !== filtreEtablissement.toUpperCase()
+      ) {
+        return false;
+      }
       if (filtreStatut !== "TOUS" && a.statut !== filtreStatut) return false;
       return true;
     });
-  }, [apprenants, filtreClasse, filtreStatut]);
+  }, [apprenants, filtreClasse, filtreSpecialite, filtreEtablissement, filtreStatut]);
 
   function ouvrirInscription() {
     setApprenantEdit(null);
@@ -110,7 +147,7 @@ export function ApprenantsWorkspace({
         ),
       },
       {
-        accessorFn: (row) => `${row.nom} ${row.prenom}`,
+        accessorFn: (row) => `${row.nom} ${row.prenom} ${row.etablissement}`,
         id: "nomComplet",
         header: ({ column }) => (
           <SortableHeader
@@ -138,6 +175,22 @@ export function ApprenantsWorkspace({
           />
         ),
         cell: ({ row }) => <Badge variant="secondary">{row.original.classe}</Badge>,
+      },
+      {
+        accessorFn: (row) => row.specialite ?? "",
+        id: "specialite",
+        header: ({ column }) => (
+          <SortableHeader
+            label="Spécialité"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
+        cell: ({ row }) =>
+          row.original.specialite ? (
+            <Badge variant="outline">{row.original.specialite}</Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          ),
       },
       {
         accessorKey: "matriculeScolaire",
@@ -242,19 +295,58 @@ export function ApprenantsWorkspace({
       <DataTable
         columns={columns}
         data={donneesFiltrees}
-        searchPlaceholder="Rechercher par ID, nom, matricule, tuteur..."
+        searchPlaceholder="Rechercher par ID, nom, établissement, matricule, tuteur..."
         toolbarExtra={
           <>
             <select
               aria-label="Filtrer par classe"
               value={filtreClasse}
-              onChange={(e) => setFiltreClasse(e.target.value)}
+              onChange={(e) => {
+                const nextClasse = e.target.value;
+                setFiltreClasse(nextClasse);
+                if (nextClasse !== "TOUTES" && filtreSpecialite !== "TOUTES") {
+                  const encorePresente = apprenants.some(
+                    (a) =>
+                      a.classe === nextClasse &&
+                      (a.specialite ?? "").toUpperCase() === filtreSpecialite.toUpperCase(),
+                  );
+                  if (!encorePresente) {
+                    setFiltreSpecialite("TOUTES");
+                  }
+                }
+              }}
               className="h-10 rounded-md border border-input bg-card px-3 text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
-              {CLASSES_LISTE.map((c) => (
+              {CLASSES_SOCLES.map((c) => (
                 <option key={c} value={c}>
                   {c}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrer par spécialité"
+              value={filtreSpecialite}
+              onChange={(e) => setFiltreSpecialite(e.target.value)}
+              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+            >
+              <option value="TOUTES">Toutes les spécialités</option>
+              {specialitesDisponibles.map((spec) => (
+                <option key={spec} value={spec}>
+                  {spec}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrer par établissement"
+              value={filtreEtablissement}
+              onChange={(e) => setFiltreEtablissement(e.target.value)}
+              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+            >
+              <option value="TOUS">Tous les établissements</option>
+              {etablissementsDisponibles.map((etab) => (
+                <option key={etab} value={etab}>
+                  {etab}
                 </option>
               ))}
             </select>

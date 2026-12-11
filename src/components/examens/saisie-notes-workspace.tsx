@@ -18,6 +18,7 @@ export interface ApprenantNoteDto {
   nom: string;
   prenom: string;
   classe: ClasseNom;
+  classeAffichee?: string;
   noteInitiale: number | null;
 }
 
@@ -196,7 +197,7 @@ export function SaisieNotesWorkspace({
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span className="font-mono">{a.id}</span>
-                      <Badge variant="outline">{a.classe}</Badge>
+                      <Badge variant="outline">{a.classeAffichee ?? a.classe}</Badge>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

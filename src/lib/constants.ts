@@ -28,14 +28,104 @@ export const CLASSES_LISTE = [
 
 export type ClasseNom = (typeof CLASSES_LISTE)[number];
 
+/** Les 5 classes socles utilisées pour les apprenants. */
+export const CLASSES_SOCLES = ["3ème", "PS", "PA4", "TS", "TA4"] as const;
+
+export type ClasseSocleNom = (typeof CLASSES_SOCLES)[number];
+
+/** Spécialités prédéfinies par classe socle (avec possibilité d'en saisir d'autres). */
+export const SPECIALITES_PAR_CLASSE_SOCLE: Record<ClasseSocleNom, readonly string[]> = {
+  "3ème": ["ESP", "ALL"],
+  PA4: ["ESP", "ALL"],
+  TA4: ["ESP", "ALL"],
+  PS: ["C", "D"],
+  TS: ["C", "D"],
+};
+
+const SPECIALITES_CANONIQUES = new Set(["ALL", "ESP", "C", "D"]);
+
+export function normaliserSpecialite(brut?: string | null): string | null {
+  if (!brut) return null;
+  const propre = brut.trim().replace(/\s+/g, " ");
+  if (!propre) return null;
+  const maj = propre.toUpperCase();
+  if (SPECIALITES_CANONIQUES.has(maj)) return maj;
+  return propre;
+}
+
+const DECOMPOSITION_CLASSE_SPECIALITE: Partial<
+  Record<ClasseNom, { classe: ClasseSocleNom; specialite: string }>
+> = {
+  "3èmeALL": { classe: "3ème", specialite: "ALL" },
+  "3èmeESP": { classe: "3ème", specialite: "ESP" },
+  PC: { classe: "PS", specialite: "C" },
+  PD: { classe: "PS", specialite: "D" },
+  PA4ALL: { classe: "PA4", specialite: "ALL" },
+  PA4ESP: { classe: "PA4", specialite: "ESP" },
+  TC: { classe: "TS", specialite: "C" },
+  TD: { classe: "TS", specialite: "D" },
+  TA4ALL: { classe: "TA4", specialite: "ALL" },
+  TA4ESP: { classe: "TA4", specialite: "ESP" },
+};
+
+const COMPOSITION_CLASSE_EFFECTIVE: Record<string, ClasseNom> = {
+  "3ème::ALL": "3èmeALL",
+  "3ème::ESP": "3èmeESP",
+  "PS::C": "PC",
+  "PS::D": "PD",
+  "PA4::ALL": "PA4ALL",
+  "PA4::ESP": "PA4ESP",
+  "TS::C": "TC",
+  "TS::D": "TD",
+  "TA4::ALL": "TA4ALL",
+  "TA4::ESP": "TA4ESP",
+};
+
+/** Normalise un couple (classe, specialite) vers la classe socle + spécialité. */
+export function extraireClasseEtSpecialite(
+  classe: ClasseNom,
+  specialite?: string | null,
+): { classe: ClasseSocleNom; specialite: string | null } {
+  const decomp = DECOMPOSITION_CLASSE_SPECIALITE[classe];
+  if (decomp) {
+    return {
+      classe: decomp.classe,
+      specialite: normaliserSpecialite(specialite) ?? decomp.specialite,
+    };
+  }
+  return {
+    classe: classe as ClasseSocleNom,
+    specialite: normaliserSpecialite(specialite),
+  };
+}
+
+/**
+ * Résout la classe effective (parmi les 15 classes de cours/statistiques) d'un apprenant
+ * à partir de sa classe socle et de sa spécialité.
+ * Les spécialités hors filières privilégiées (ex. Chinoise, Italienne, SES, Technique)
+ * se rattachent à leur classe socle (3ème, PS, PA4, TS, TA4).
+ */
+export function resoudreClasseEffectiveApprenant(
+  classe: ClasseNom,
+  specialite?: string | null,
+): ClasseNom {
+  const norm = extraireClasseEtSpecialite(classe, specialite);
+  if (!norm.specialite) return norm.classe;
+  const cle = `${norm.classe}::${norm.specialite.toUpperCase()}`;
+  return COMPOSITION_CLASSE_EFFECTIVE[cle] ?? norm.classe;
+}
+
+/** Formate l'affichage lisible « Classe Spécialité » (ex. « 3ème ALL », « PA4 SES »). */
+export function formaterClasseSpecialite(
+  classe: ClasseNom,
+  specialite?: string | null,
+): string {
+  const norm = extraireClasseEtSpecialite(classe, specialite);
+  return norm.specialite ? `${norm.classe} ${norm.specialite}` : norm.classe;
+}
+
 /** Classes mises en avant prioritairement sur le tableau de bord. */
-export const CLASSES_PRIORITAIRES: readonly ClasseNom[] = [
-  "3ème",
-  "PS",
-  "PA4",
-  "TS",
-  "TA4",
-];
+export const CLASSES_PRIORITAIRES: readonly ClasseNom[] = CLASSES_SOCLES;
 
 /**
  * Rattachement au tronc commun :

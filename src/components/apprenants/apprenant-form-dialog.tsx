@@ -18,8 +18,16 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CLASSES_LISTE, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_SOCLES,
+  extraireClasseEtSpecialite,
+  normaliserSpecialite,
+  SPECIALITES_PAR_CLASSE_SOCLE,
+  type ClasseSocleNom,
+} from "@/lib/constants";
 import type { ApprenantDto, TuteurDto } from "./types";
+
+const OPTION_NOUVELLE_SPECIALITE = "__NOUVELLE__";
 
 export function ApprenantFormDialog({
   ouvert,
@@ -45,7 +53,43 @@ export function ApprenantFormDialog({
   const [dateNaissance, setDateNaissance] = useState(
     apprenantEdit?.dateNaissanceIso ?? "2009-01-01",
   );
-  const [classe, setClasse] = useState<ClasseNom>(apprenantEdit?.classe ?? "3ème");
+  const initial = apprenantEdit
+    ? extraireClasseEtSpecialite(apprenantEdit.classe, apprenantEdit.specialite)
+    : { classe: CLASSES_SOCLES[0], specialite: SPECIALITES_PAR_CLASSE_SOCLE[CLASSES_SOCLES[0]][0]! };
+
+  const [classe, setClasse] = useState<ClasseSocleNom>(initial.classe);
+
+  const optionsSpecialite = useMemo(() => {
+    const base = [...SPECIALITES_PAR_CLASSE_SOCLE[classe]];
+    const vus = new Set(base.map((s) => s.toUpperCase()));
+    const personnalisees: string[] = [];
+
+    const ajouterSiAbsente = (spec?: string | null) => {
+      const norm = normaliserSpecialite(spec);
+      if (!norm) return;
+      const cle = norm.toUpperCase();
+      if (vus.has(cle)) return;
+      vus.add(cle);
+      personnalisees.push(norm);
+    };
+
+    for (const a of apprenantsExistants) {
+      if (a.classe === classe) {
+        ajouterSiAbsente(a.specialite);
+      }
+    }
+    if (apprenantEdit && apprenantEdit.classe === classe) {
+      ajouterSiAbsente(apprenantEdit.specialite);
+    }
+
+    personnalisees.sort((a, b) => a.localeCompare(b, "fr"));
+    return [...base, ...personnalisees];
+  }, [apprenantsExistants, apprenantEdit, classe]);
+
+  const [specialiteSelection, setSpecialiteSelection] = useState<string>(
+    initial.specialite ?? SPECIALITES_PAR_CLASSE_SOCLE[initial.classe][0]!,
+  );
+  const [nouvelleSpecialite, setNouvelleSpecialite] = useState<string>("");
   const [etablissement, setEtablissement] = useState(apprenantEdit?.etablissement ?? "");
   const [matriculeScolaire, setMatriculeScolaire] = useState(
     apprenantEdit?.matriculeScolaire ?? "",
@@ -75,9 +119,35 @@ export function ApprenantFormDialog({
 
   const [erreur, setErreur] = useState<string | null>(null);
 
+  const specialiteFinale =
+    specialiteSelection === OPTION_NOUVELLE_SPECIALITE
+      ? nouvelleSpecialite.trim()
+      : specialiteSelection;
+
   const classeOuStatutModifie = Boolean(
-    apprenantEdit && (apprenantEdit.classe !== classe || apprenantEdit.statut !== statut),
+    apprenantEdit &&
+      (apprenantEdit.classe !== classe ||
+        (apprenantEdit.specialite ?? "") !== specialiteFinale ||
+        apprenantEdit.statut !== statut),
   );
+
+  function changerClasse(nouvelleClasse: ClasseSocleNom) {
+    setClasse(nouvelleClasse);
+    if (specialiteSelection === OPTION_NOUVELLE_SPECIALITE) return;
+
+    const baseNouvelle = SPECIALITES_PAR_CLASSE_SOCLE[nouvelleClasse];
+    const dejaDansNouvelle =
+      baseNouvelle.some((s) => s.toUpperCase() === specialiteSelection.toUpperCase()) ||
+      apprenantsExistants.some(
+        (a) =>
+          a.classe === nouvelleClasse &&
+          a.specialite?.toUpperCase() === specialiteSelection.toUpperCase(),
+      );
+
+    if (!dejaDansNouvelle) {
+      setSpecialiteSelection(baseNouvelle[0]!);
+    }
+  }
 
   const doublonPotentiel = useMemo(() => {
     const n = nom.trim().toUpperCase();
@@ -106,6 +176,7 @@ export function ApprenantFormDialog({
         etablissement,
         dateNaissance,
         classe,
+        specialite: specialiteFinale,
         matriculeScolaire: matriculeScolaire.trim() || null,
         malade,
         detailsMaladie: malade ? detailsMaladie : null,
@@ -190,7 +261,7 @@ export function ApprenantFormDialog({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="app-sexe">Sexe</Label>
               <select
@@ -213,22 +284,58 @@ export function ApprenantFormDialog({
                 required
               />
             </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="app-classe">Classe</Label>
               <select
                 id="app-classe"
                 value={classe}
-                onChange={(e) => setClasse(e.target.value as ClasseNom)}
+                onChange={(e) => changerClasse(e.target.value as ClasseSocleNom)}
                 className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
+                required
               >
-                {CLASSES_LISTE.map((c) => (
+                {CLASSES_SOCLES.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
               </select>
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="app-specialite">Spécialité</Label>
+              <select
+                id="app-specialite"
+                value={specialiteSelection}
+                onChange={(e) => setSpecialiteSelection(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
+                required
+              >
+                {optionsSpecialite.map((spec) => (
+                  <option key={spec} value={spec}>
+                    {spec}
+                  </option>
+                ))}
+                <option value={OPTION_NOUVELLE_SPECIALITE}>
+                  + Saisir une nouvelle spécialité...
+                </option>
+              </select>
+            </div>
           </div>
+
+          {specialiteSelection === OPTION_NOUVELLE_SPECIALITE && (
+            <div className="space-y-1.5">
+              <Label htmlFor="app-nouvelle-specialite">Nouvelle spécialité</Label>
+              <Input
+                id="app-nouvelle-specialite"
+                value={nouvelleSpecialite}
+                onChange={(e) => setNouvelleSpecialite(e.target.value)}
+                placeholder="Ex. Chinoise, Italienne, SES, Technique..."
+                required
+              />
+            </div>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">

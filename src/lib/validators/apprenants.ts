@@ -1,6 +1,6 @@
 import { Sexe, StatutApprenant } from "@prisma/client";
 import { z } from "zod";
-import { CLASSES_LISTE } from "@/lib/constants";
+import { CLASSES_SOCLES, normaliserSpecialite } from "@/lib/constants";
 
 export const tuteurSchema = z.object({
   id: z.string().optional(),
@@ -33,9 +33,17 @@ export const apprenantFormSchema = z
       .min(2, "L'établissement d'origine est requis.")
       .max(120),
     dateNaissance: dateIsoSchema,
-    classe: z.enum(CLASSES_LISTE, {
-      errorMap: () => ({ message: "Veuillez choisir une classe valide." }),
+    classe: z.enum(CLASSES_SOCLES, {
+      errorMap: () => ({
+        message: "Veuillez choisir une classe valide (3ème, PS, PA4, TS ou TA4).",
+      }),
     }),
+    specialite: z
+      .string()
+      .trim()
+      .min(1, "La spécialité est requise.")
+      .max(60, "La spécialité est trop longue.")
+      .transform((v) => normaliserSpecialite(v) ?? v.trim()),
     matriculeScolaire: z
       .string()
       .trim()

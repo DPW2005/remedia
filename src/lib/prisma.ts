@@ -1,5 +1,10 @@
-import { PrismaClient, Classe } from "@prisma/client";
-import type { ClasseNom } from "./constants";
+import { PrismaClient, Classe, type Prisma } from "@prisma/client";
+import {
+  extraireClasseEtSpecialite,
+  getClassesApprenantsPourCours,
+  SPECIALISATIONS_PAR_TRONC,
+  type ClasseNom,
+} from "./constants";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -60,4 +65,32 @@ export function classeVersLibelle(classe: Classe): ClasseNom {
 
 export function libelleVersClasse(nom: ClasseNom): Classe {
   return CLASSE_NOM_VERS_PRISMA[nom];
+}
+
+/**
+ * Construit le filtre Prisma `ApprenantWhereInput` correspondant aux apprenants
+ * concernés par une classe de cours ou d'examen (socle ou spécialisation privilégiée).
+ */
+export function whereApprenantsPourClasseCours(
+  classeCours: ClasseNom,
+): Prisma.ApprenantWhereInput {
+  if (SPECIALISATIONS_PAR_TRONC[classeCours]) {
+    const classesConcernees = getClassesApprenantsPourCours(classeCours).map(libelleVersClasse);
+    return { classe: { in: classesConcernees } };
+  }
+
+  const { classe: socle, specialite } = extraireClasseEtSpecialite(classeCours);
+  if (!specialite) {
+    return { classe: libelleVersClasse(classeCours) };
+  }
+
+  return {
+    OR: [
+      { classe: libelleVersClasse(classeCours) },
+      {
+        classe: libelleVersClasse(socle),
+        specialite: { equals: specialite, mode: "insensitive" },
+      },
+    ],
+  };
 }

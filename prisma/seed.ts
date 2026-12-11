@@ -76,6 +76,7 @@ async function genererModeleExcel() {
     { header: "sexe", key: "sexe", width: 8 },
     { header: "date_naissance", key: "date_naissance", width: 16 },
     { header: "classe", key: "classe", width: 12 },
+    { header: "specialite", key: "specialite", width: 16 },
     { header: "etablissement", key: "etablissement", width: 26 },
     { header: "matricule_scolaire", key: "matricule_scolaire", width: 18 },
     { header: "lieu_residence", key: "lieu_residence", width: 18 },
@@ -92,6 +93,7 @@ async function genererModeleExcel() {
     sexe: "M",
     date_naissance: "14/05/2010",
     classe: "3ème",
+    specialite: "ALL",
     etablissement: "Lycée de Biyem-Assi",
     matricule_scolaire: "26LBA001",
     lieu_residence: "Kong",
@@ -538,13 +540,26 @@ async function main() {
     },
   });
 
-  // 7. Apprenants (~105 répartis sur les classes, inscriptions étalées sur sept-déc 2026)
-  const classesRepartition: Classe[] = [
-    Classe.TROISIEME, Classe.TROISIEME, Classe.TROISIEME_ALL, Classe.TROISIEME_ESP,
-    Classe.PS, Classe.PC, Classe.PD,
-    Classe.PA4, Classe.PA4_ESP, Classe.PA4_ALL,
-    Classe.TS, Classe.TC, Classe.TD,
-    Classe.TA4, Classe.TA4_ESP,
+  // 7. Apprenants (~102 répartis sur les 5 classes socles et leurs spécialités)
+  const classesRepartition: Array<{ classe: Classe; specialite: string }> = [
+    { classe: Classe.TROISIEME, specialite: "ALL" },
+    { classe: Classe.TROISIEME, specialite: "ESP" },
+    { classe: Classe.TROISIEME, specialite: "Chinoise" },
+    { classe: Classe.TROISIEME, specialite: "Italienne" },
+    { classe: Classe.PS, specialite: "C" },
+    { classe: Classe.PS, specialite: "D" },
+    { classe: Classe.PS, specialite: "Technique" },
+    { classe: Classe.PA4, specialite: "ESP" },
+    { classe: Classe.PA4, specialite: "ALL" },
+    { classe: Classe.PA4, specialite: "SES" },
+    { classe: Classe.TS, specialite: "C" },
+    { classe: Classe.TS, specialite: "D" },
+    { classe: Classe.TS, specialite: "Technique" },
+    { classe: Classe.TA4, specialite: "ESP" },
+    { classe: Classe.TA4, specialite: "ALL" },
+    { classe: Classe.TA4, specialite: "Chinoise" },
+    { classe: Classe.TA4, specialite: "Italienne" },
+    { classe: Classe.TA4, specialite: "SES" },
   ];
 
   const apprenantsCrees = [];
@@ -558,7 +573,7 @@ async function main() {
         ? PRENOMS_M[i % PRENOMS_M.length]!
         : PRENOMS_F[i % PRENOMS_F.length]!,
     );
-    const classe = classesRepartition[i % classesRepartition.length]!;
+    const { classe, specialite } = classesRepartition[i % classesRepartition.length]!;
     const moisInscription = 9 + (i % 4); // Septembre (9) à Décembre (12) 2026
     const jourInscription = 1 + (i % 24);
     const dateEnreg = dateUtc(2026, moisInscription, jourInscription);
@@ -586,6 +601,7 @@ async function main() {
         etablissement: ETABLISSEMENTS[i % ETABLISSEMENTS.length]!,
         dateNaissance: dateNaiss,
         classe,
+        specialite,
         matriculeScolaire: i % 10 === 0 ? null : `26REM${String(i).padStart(4, "0")}`,
         malade,
         detailsMaladie,
@@ -602,6 +618,7 @@ async function main() {
         apprenantId: app.id,
         anneeScolaireId: anneeEnCours.id,
         classe,
+        specialite,
         statut: StatutApprenant.ACTIF,
         dateEffet: dateEnreg,
         motif: "Inscription initiale",
@@ -615,6 +632,7 @@ async function main() {
           apprenantId: app.id,
           anneeScolaireId: anneeEnCours.id,
           classe,
+          specialite,
           statut,
           dateEffet: dateUtc(2026, 11, 20),
           motif: statut === StatutApprenant.SUSPENDU ? "Absence prolongée" : "Décision disciplinaire",
@@ -637,6 +655,7 @@ async function main() {
       etablissement: premier.etablissement,
       dateNaissance: premier.dateNaissance,
       classe: premier.classe,
+      specialite: premier.specialite,
       matriculeScolaire: null,
       malade: false,
       lieuResidence: premier.lieuResidence,
@@ -657,6 +676,7 @@ async function main() {
       etablissement: "Collège Vogt",
       dateNaissance: dateUtc(2009, 4, 12),
       classe: Classe.TROISIEME,
+      specialite: "ALL",
       lieuResidence: "Kong",
       tuteurId: tuteurs[2]!.id,
       statut: StatutApprenant.ACTIF,
@@ -681,11 +701,7 @@ async function main() {
   ];
 
   const apprenants3e = apprenantsCrees.filter(
-    (a) =>
-      a.statut === StatutApprenant.ACTIF &&
-      (a.classe === Classe.TROISIEME ||
-        a.classe === Classe.TROISIEME_ALL ||
-        a.classe === Classe.TROISIEME_ESP),
+    (a) => a.statut === StatutApprenant.ACTIF && a.classe === Classe.TROISIEME,
   );
 
   for (let idx = 0; idx < datesSamedis.length; idx++) {

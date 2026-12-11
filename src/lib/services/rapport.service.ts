@@ -1,5 +1,9 @@
 import { StatutApprenant, StatutSeance } from "@prisma/client";
-import { CLASSES_LISTE, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_LISTE,
+  resoudreClasseEffectiveApprenant,
+  type ClasseNom,
+} from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { getParametres } from "@/lib/parametres";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
@@ -81,6 +85,7 @@ export async function genererDonneesRapport(params: {
         nom: true,
         prenom: true,
         classe: true,
+        specialite: true,
         statut: true,
         dateEnregistrement: true,
       },
@@ -103,7 +108,7 @@ export async function genererDonneesRapport(params: {
           date: { gte: dDebut, lte: dFin },
         },
       },
-      include: { apprenant: { select: { classe: true } } },
+      include: { apprenant: { select: { classe: true, specialite: true } } },
     }),
     prisma.examen.findMany({
       where: { ...NON_SUPPRIME, anneeScolaireId: annee.id },
@@ -140,7 +145,7 @@ export async function genererDonneesRapport(params: {
     }
 
     if (a.statut === StatutApprenant.ACTIF) {
-      const cl = classeVersLibelle(a.classe);
+      const cl = resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite);
       const list = actifsParClasse.get(cl) ?? [];
       list.push({ id: a.id, nom: a.nom, prenom: a.prenom });
       actifsParClasse.set(cl, list);
@@ -161,7 +166,13 @@ export async function genererDonneesRapport(params: {
   const presencesGlobal = calculerTauxPresence(presences.map((p) => p.statut));
   const presencesParClasse = CLASSES_LISTE.map((cl) => {
     const statuts = presences
-      .filter((p) => classeVersLibelle(p.apprenant.classe) === cl)
+      .filter(
+        (p) =>
+          resoudreClasseEffectiveApprenant(
+            classeVersLibelle(p.apprenant.classe),
+            p.apprenant.specialite,
+          ) === cl,
+      )
       .map((p) => p.statut);
     const calc = calculerTauxPresence(statuts);
     return {
