@@ -2,6 +2,7 @@ import { EmploiDuTempsWorkspace } from "@/components/seances/emploi-du-temps-wor
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAnneeScolaireCourante } from "@/lib/annee-scolaire";
 import { exigerPermissionServeur } from "@/lib/auth-server";
+import { resoudreClasseEffectiveApprenant } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import {
@@ -109,7 +110,10 @@ export default async function EmploiDuTempsPage({
         salle: s.salle,
         statut: s.statut,
         matiereNom: s.coursPlanifie.matiere.nom,
-        classe: classeVersLibelle(s.coursPlanifie.matiere.classe),
+        classe: resoudreClasseEffectiveApprenant(
+          classeVersLibelle(s.coursPlanifie.matiere.classe),
+          s.coursPlanifie.matiere.specialite,
+        ),
         enseignantId: s.coursPlanifie.enseignant.id,
         enseignantNomComplet: `${s.coursPlanifie.enseignant.nom} ${s.coursPlanifie.enseignant.prenom}`,
         departementId: s.coursPlanifie.matiere.departement.id,

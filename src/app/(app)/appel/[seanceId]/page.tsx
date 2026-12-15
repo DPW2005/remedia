@@ -48,7 +48,7 @@ export default async function AppelSeancePage({
       ...NON_SUPPRIME,
       anneeScolaireId: seance.anneeScolaireId,
       statut: StatutApprenant.ACTIF,
-      ...whereApprenantsPourClasseCours(classeCours),
+      ...whereApprenantsPourClasseCours(classeCours, seance.coursPlanifie.matiere.specialite),
     },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });
@@ -67,7 +67,10 @@ export default async function AppelSeancePage({
       seance={{
         id: seance.id,
         matiereNom: seance.coursPlanifie.matiere.nom,
-        classe: classeCours,
+        classe: resoudreClasseEffectiveApprenant(
+          classeCours,
+          seance.coursPlanifie.matiere.specialite,
+        ),
         enseignantNomComplet: `${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`,
         dateFr: formaterDate(seance.date),
         heureDebut: seance.heureDebut,

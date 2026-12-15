@@ -5,6 +5,10 @@ import { StatutApprenant } from "@prisma/client";
 import { getAnneeScolaireCourante, verifierAnneeModifiable } from "@/lib/annee-scolaire";
 import { enregistrerLog } from "@/lib/audit";
 import { exigerPermissionServeur } from "@/lib/auth-server";
+import {
+  formaterClasseSpecialite,
+  resoudreClasseEffectiveApprenant,
+} from "@/lib/constants";
 import { genererProchainCodeApprenant } from "@/lib/id-generator";
 import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import {
@@ -90,8 +94,17 @@ async function construireApercuDepuisFichier(
   const apprenantsIds = new Set(apprenants.map((a) => a.id));
   const evaluationsParCle = new Map<string, string>();
   for (const ev of evaluations) {
-    const cle = `${ev.examen.nom.trim().toUpperCase()}::${ev.coursPlanifie.matiere.nom.trim().toUpperCase()}::${classeVersLibelle(ev.coursPlanifie.matiere.classe).toUpperCase()}`;
-    evaluationsParCle.set(cle, ev.id);
+    const clBase = classeVersLibelle(ev.coursPlanifie.matiere.classe);
+    const spec = ev.coursPlanifie.matiere.specialite;
+    const prefixe = `${ev.examen.nom.trim().toUpperCase()}::${ev.coursPlanifie.matiere.nom.trim().toUpperCase()}::`;
+    evaluationsParCle.set(
+      `${prefixe}${formaterClasseSpecialite(clBase, spec).toUpperCase()}`,
+      ev.id,
+    );
+    evaluationsParCle.set(
+      `${prefixe}${resoudreClasseEffectiveApprenant(clBase, spec).toUpperCase()}`,
+      ev.id,
+    );
   }
 
   return validerLignesNotes(lignes, { apprenantsIds, evaluationsParCle });

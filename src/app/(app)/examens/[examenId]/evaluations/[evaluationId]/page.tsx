@@ -47,7 +47,7 @@ export default async function SaisieNotesPage({
       ...NON_SUPPRIME,
       anneeScolaireId: ev.examen.anneeScolaireId,
       statut: StatutApprenant.ACTIF,
-      ...whereApprenantsPourClasseCours(classeCours),
+      ...whereApprenantsPourClasseCours(classeCours, ev.coursPlanifie.matiere.specialite),
     },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });
@@ -68,7 +68,10 @@ export default async function SaisieNotesPage({
         examenId: ev.examenId,
         examenNom: ev.examen.nom,
         matiereNom: ev.coursPlanifie.matiere.nom,
-        classe: classeCours,
+        classe: resoudreClasseEffectiveApprenant(
+          classeCours,
+          ev.coursPlanifie.matiere.specialite,
+        ),
         coefficient: Number(ev.coursPlanifie.matiere.coefficient),
         enseignantNomComplet: `${ev.coursPlanifie.enseignant.nom} ${ev.coursPlanifie.enseignant.prenom}`,
       }}

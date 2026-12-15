@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
         ...NON_SUPPRIME,
         anneeScolaireId: seance.anneeScolaireId,
         statut: StatutApprenant.ACTIF,
-        ...whereApprenantsPourClasseCours(classeCours),
+        ...whereApprenantsPourClasseCours(classeCours, seance.coursPlanifie.matiere.specialite),
       },
       orderBy: [{ nom: "asc" }, { prenom: "asc" }],
     });
@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     });
 
     const resume = calculerTauxPresence(seance.presences.map((p) => p.statut));
-    const titre = `Liste de présence — ${seance.coursPlanifie.matiere.nom} (${classeCours})`;
+    const titre = `Liste de présence — ${seance.coursPlanifie.matiere.nom} (${formaterClasseSpecialite(classeCours, seance.coursPlanifie.matiere.specialite)})`;
     const sousTitre = `Séance du ${formaterDate(seance.date)} (${seance.heureDebut}-${seance.heureFin}) · Enseignant : ${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`;
 
     if (format === "xlsx") {

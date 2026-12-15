@@ -3,6 +3,10 @@ import { SeancesWorkspace } from "@/components/seances/seances-workspace";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAnneeScolaireCourante } from "@/lib/annee-scolaire";
 import { exigerPermissionServeur } from "@/lib/auth-server";
+import {
+  formaterClasseSpecialite,
+  resoudreClasseEffectiveApprenant,
+} from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { formatDateIsoUtc } from "@/lib/services/seances.service";
@@ -65,13 +69,16 @@ export default async function SeancesPage() {
       dateAujourdHuiIso={aujourdHuiDouala}
       coursOptions={coursRaw.map((c) => ({
         id: c.id,
-        label: `${c.matiere.nom} (${classeVersLibelle(c.matiere.classe)}) — ${c.enseignant.nom} ${c.enseignant.prenom}`,
+        label: `${c.matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(c.matiere.classe), c.matiere.specialite)}) — ${c.enseignant.nom} ${c.enseignant.prenom}`,
       }))}
       seances={seancesRaw.map((s) => ({
         id: s.id,
         coursPlanifieId: s.coursPlanifieId,
         matiereNom: s.coursPlanifie.matiere.nom,
-        classe: classeVersLibelle(s.coursPlanifie.matiere.classe),
+        classe: resoudreClasseEffectiveApprenant(
+          classeVersLibelle(s.coursPlanifie.matiere.classe),
+          s.coursPlanifie.matiere.specialite,
+        ),
         enseignantNomComplet: `${s.coursPlanifie.enseignant.nom} ${s.coursPlanifie.enseignant.prenom}`,
         dateIso: formatDateIsoUtc(s.date),
         dateFr: formaterDate(s.date),

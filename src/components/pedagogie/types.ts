@@ -1,4 +1,4 @@
-import type { ClasseNom } from "@/lib/constants";
+import type { ClasseSocleNom } from "@/lib/constants";
 
 export interface DepartementDto {
   id: string;
@@ -24,7 +24,8 @@ export interface MatiereDto {
   nom: string;
   departementId: string;
   departementNom: string;
-  classe: ClasseNom;
+  classe: ClasseSocleNom;
+  specialite: string | null;
   coefficient: number;
   anneeScolaireId: string;
 }
@@ -42,7 +43,8 @@ export interface CoursPlanifieDto {
   id: string;
   matiereId: string;
   matiereNom: string;
-  classe: ClasseNom;
+  classe: ClasseSocleNom;
+  specialite: string | null;
   coefficient: number;
   departementNom: string;
   enseignantId: string;

@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
       ...NON_SUPPRIME,
       anneeScolaireId: ev.examen.anneeScolaireId,
       statut: StatutApprenant.ACTIF,
-      ...whereApprenantsPourClasseCours(classeCours),
+      ...whereApprenantsPourClasseCours(classeCours, ev.coursPlanifie.matiere.specialite),
     },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
   });
 
   const stats = calculerStatsEvaluation(lignes.map((l) => l.note));
-  const titre = `Notes — ${ev.coursPlanifie.matiere.nom} (${classeCours})`;
+  const titre = `Notes — ${ev.coursPlanifie.matiere.nom} (${formaterClasseSpecialite(classeCours, ev.coursPlanifie.matiere.specialite)})`;
   const sousTitre = `${ev.examen.nom} (${ev.examen.anneeScolaire.libelle}) · Coeff. ${Number(ev.coursPlanifie.matiere.coefficient)} · Enseignant : ${ev.coursPlanifie.enseignant.nom} ${ev.coursPlanifie.enseignant.prenom}`;
 
   if (format === "xlsx") {

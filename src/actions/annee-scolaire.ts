@@ -205,6 +205,7 @@ export async function passageNouvelleAnneeAction(
             where: {
               nom: mat.nom,
               classe: mat.classe,
+              specialite: mat.specialite,
               anneeScolaireId: cible.id,
               ...NON_SUPPRIME,
             },
@@ -216,6 +217,7 @@ export async function passageNouvelleAnneeAction(
                 nom: mat.nom,
                 departementId: mat.departementId,
                 classe: mat.classe,
+                specialite: mat.specialite,
                 coefficient: mat.coefficient,
                 anneeScolaireId: cible.id,
               },

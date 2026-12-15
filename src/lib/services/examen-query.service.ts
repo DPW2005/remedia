@@ -1,5 +1,5 @@
 import { StatutApprenant } from "@prisma/client";
-import { getClassesSuiviesParApprenant, type ClasseNom } from "@/lib/constants";
+import { apprenantSuitMatiere, type ClasseNom } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { getParametres } from "@/lib/parametres";
 import {
@@ -55,9 +55,16 @@ export async function chargerResultatsExamenParClasse(
 
   if (!examen) return null;
 
-  const classesSuivies = new Set(getClassesSuiviesParApprenant(classe));
   const evaluationsClasse = examen.evaluations
-    .filter((ev) => classesSuivies.has(classeVersLibelle(ev.coursPlanifie.matiere.classe)))
+    .filter((ev) =>
+      apprenantSuitMatiere(
+        { classe },
+        {
+          classe: classeVersLibelle(ev.coursPlanifie.matiere.classe),
+          specialite: ev.coursPlanifie.matiere.specialite,
+        },
+      ),
+    )
     .sort((a, b) =>
       a.coursPlanifie.matiere.nom.localeCompare(b.coursPlanifie.matiere.nom, "fr"),
     );

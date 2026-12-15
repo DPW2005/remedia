@@ -6,6 +6,7 @@ import {
   CLASSES_LISTE,
   getClassesSuiviesParApprenant,
   JOURS_SEMAINE,
+  resoudreClasseEffectiveApprenant,
 } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
@@ -93,7 +94,12 @@ export async function GET(req: NextRequest) {
         .filter(
           (s) =>
             jourSemaineIso(s.date) === j.numero &&
-            suivies.has(classeVersLibelle(s.coursPlanifie.matiere.classe)),
+            suivies.has(
+              resoudreClasseEffectiveApprenant(
+                classeVersLibelle(s.coursPlanifie.matiere.classe),
+                s.coursPlanifie.matiere.specialite,
+              ),
+            ),
         )
         .sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
 

@@ -1,6 +1,7 @@
 import { StatutApprenant, StatutSeance } from "@prisma/client";
 import {
-  getClassesApprenantsPourCours,
+  apprenantSuitMatiere,
+  formaterClasseSpecialite,
   resoudreClasseEffectiveApprenant,
 } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
@@ -63,12 +64,12 @@ export async function chargerAnomaliesAnnee(
     }),
   ]);
 
-  const actifsParClasse = new Map<string, number>();
-  for (const a of apprenants) {
-    if (a.statut !== StatutApprenant.ACTIF) continue;
-    const cl = resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite);
-    actifsParClasse.set(cl, (actifsParClasse.get(cl) ?? 0) + 1);
-  }
+  const apprenantsActifs = apprenants
+    .filter((a) => a.statut === StatutApprenant.ACTIF)
+    .map((a) => ({
+      classe: classeVersLibelle(a.classe),
+      specialite: a.specialite,
+    }));
 
   return detecterAnomalies({
     aujourdHuiIso,
@@ -78,7 +79,10 @@ export async function chargerAnomaliesAnnee(
       dateFr: formaterDate(s.date),
       heureDebut: s.heureDebut,
       matiereNom: s.coursPlanifie.matiere.nom,
-      classe: classeVersLibelle(s.coursPlanifie.matiere.classe),
+      classe: resoudreClasseEffectiveApprenant(
+        classeVersLibelle(s.coursPlanifie.matiere.classe),
+        s.coursPlanifie.matiere.specialite,
+      ),
     })),
     apprenants: apprenants.map((a) => ({
       id: a.id,
@@ -101,22 +105,27 @@ export async function chargerAnomaliesAnnee(
     cours: cours.map((c) => ({
       id: c.id,
       matiereNom: c.matiere.nom,
-      classe: classeVersLibelle(c.matiere.classe),
+      classe: resoudreClasseEffectiveApprenant(
+        classeVersLibelle(c.matiere.classe),
+        c.matiere.specialite,
+      ),
       enseignantNomComplet: `${c.enseignant.nom} ${c.enseignant.prenom}`,
       nbCreneauxActifs: c.creneaux.length,
     })),
     evaluations: evaluations.map((ev) => {
-      const clCours = classeVersLibelle(ev.coursPlanifie.matiere.classe);
-      const attendus = getClassesApprenantsPourCours(clCours).reduce(
-        (acc, cl) => acc + (actifsParClasse.get(cl) ?? 0),
-        0,
-      );
+      const matiere = {
+        classe: classeVersLibelle(ev.coursPlanifie.matiere.classe),
+        specialite: ev.coursPlanifie.matiere.specialite,
+      };
+      const attendus = apprenantsActifs.filter((a) =>
+        apprenantSuitMatiere(a, matiere),
+      ).length;
       return {
         id: ev.id,
         examenId: ev.examen.id,
         examenNom: ev.examen.nom,
         matiereNom: ev.coursPlanifie.matiere.nom,
-        classe: clCours,
+        classe: formaterClasseSpecialite(matiere.classe, matiere.specialite) as never,
         apprenantsAttendus: attendus,
         notesSaisies: ev.notes.length,
       };

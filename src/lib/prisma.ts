@@ -2,7 +2,7 @@ import { PrismaClient, Classe, type Prisma } from "@prisma/client";
 import {
   extraireClasseEtSpecialite,
   getClassesApprenantsPourCours,
-  SPECIALISATIONS_PAR_TRONC,
+  resoudreClasseEffectiveApprenant,
   type ClasseNom,
 } from "./constants";
 
@@ -73,24 +73,24 @@ export function libelleVersClasse(nom: ClasseNom): Classe {
  */
 export function whereApprenantsPourClasseCours(
   classeCours: ClasseNom,
+  specialiteCours?: string | null,
 ): Prisma.ApprenantWhereInput {
-  if (SPECIALISATIONS_PAR_TRONC[classeCours]) {
-    const classesConcernees = getClassesApprenantsPourCours(classeCours).map(libelleVersClasse);
+  const { classe: socle, specialite } = extraireClasseEtSpecialite(classeCours, specialiteCours);
+  if (!specialite) {
+    const classesConcernees = getClassesApprenantsPourCours(socle).map(libelleVersClasse);
     return { classe: { in: classesConcernees } };
   }
 
-  const { classe: socle, specialite } = extraireClasseEtSpecialite(classeCours);
-  if (!specialite) {
-    return { classe: libelleVersClasse(classeCours) };
+  const classeComposee = resoudreClasseEffectiveApprenant(socle, specialite);
+  const filtres: Prisma.ApprenantWhereInput[] = [
+    {
+      classe: libelleVersClasse(socle),
+      specialite: { equals: specialite, mode: "insensitive" },
+    },
+  ];
+  if (classeComposee !== socle) {
+    filtres.push({ classe: libelleVersClasse(classeComposee) });
   }
 
-  return {
-    OR: [
-      { classe: libelleVersClasse(classeCours) },
-      {
-        classe: libelleVersClasse(socle),
-        specialite: { equals: specialite, mode: "insensitive" },
-      },
-    ],
-  };
+  return filtres.length === 1 ? filtres[0]! : { OR: filtres };
 }

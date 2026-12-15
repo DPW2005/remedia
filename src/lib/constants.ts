@@ -124,6 +124,57 @@ export function formaterClasseSpecialite(
   return norm.specialite ? `${norm.classe} ${norm.specialite}` : norm.classe;
 }
 
+export const FILTRE_TRONC_COMMUN = "TRONC_COMMUN" as const;
+
+function extraireItemClasseSpecialite(
+  item: ClasseNom | { classe: ClasseNom; specialite?: string | null },
+) {
+  return typeof item === "string"
+    ? extraireClasseEtSpecialite(item)
+    : extraireClasseEtSpecialite(item.classe, item.specialite);
+}
+
+/**
+ * Liste les spécialités (et la présence éventuelle du tronc commun)
+ * pour un ensemble de classes de cours/matières filtrées par classe socle.
+ */
+export function listerSpecialitesPourCours(
+  classes: ReadonlyArray<ClasseNom | { classe: ClasseNom; specialite?: string | null }>,
+  filtreClasse: string,
+): { aTroncCommun: boolean; specialites: string[] } {
+  let aTroncCommun = false;
+  const map = new Map<string, string>();
+  for (const cl of classes) {
+    const { classe, specialite } = extraireItemClasseSpecialite(cl);
+    if (filtreClasse !== "TOUTES" && classe !== filtreClasse) continue;
+    if (!specialite) {
+      aTroncCommun = true;
+    } else {
+      const cle = specialite.toUpperCase();
+      if (!map.has(cle)) map.set(cle, specialite);
+    }
+  }
+  return {
+    aTroncCommun,
+    specialites: Array.from(map.values()).sort((a, b) => a.localeCompare(b, "fr")),
+  };
+}
+
+/**
+ * Indique si une classe de cours/matière correspond aux filtres (classe socle + spécialité).
+ */
+export function correspondFiltreCoursClasseSpecialite(
+  classeItem: ClasseNom | { classe: ClasseNom; specialite?: string | null },
+  filtreClasse: string,
+  filtreSpecialite: string,
+): boolean {
+  const { classe, specialite } = extraireItemClasseSpecialite(classeItem);
+  if (filtreClasse !== "TOUTES" && classe !== filtreClasse) return false;
+  if (filtreSpecialite === "TOUTES") return true;
+  if (filtreSpecialite === FILTRE_TRONC_COMMUN) return specialite === null;
+  return (specialite ?? "").toUpperCase() === filtreSpecialite.toUpperCase();
+}
+
 /** Classes mises en avant prioritairement sur le tableau de bord. */
 export const CLASSES_PRIORITAIRES: readonly ClasseNom[] = CLASSES_SOCLES;
 
@@ -183,6 +234,35 @@ export function classesPartagentEleves(classeA: ClasseNom, classeB: ClasseNom): 
   return elevesB.some((c) => elevesA.has(c));
 }
 
+/**
+ * Indique si deux couples (classe, specialite) partagent des élèves
+ * (même classe socle et au moins l'un est en tronc commun, ou même spécialité).
+ */
+export function classesSpecialitesPartagentEleves(
+  a: { classe: ClasseNom; specialite?: string | null },
+  b: { classe: ClasseNom; specialite?: string | null },
+): boolean {
+  const na = extraireClasseEtSpecialite(a.classe, a.specialite);
+  const nb = extraireClasseEtSpecialite(b.classe, b.specialite);
+  if (na.classe !== nb.classe) return false;
+  if (!na.specialite || !nb.specialite) return true;
+  return na.specialite.toUpperCase() === nb.specialite.toUpperCase();
+}
+
+/**
+ * Indique si un apprenant inscrit en (classe, specialite) suit une matière/évaluation.
+ */
+export function apprenantSuitMatiere(
+  apprenant: { classe: ClasseNom; specialite?: string | null },
+  matiere: { classe: ClasseNom; specialite?: string | null },
+): boolean {
+  const na = extraireClasseEtSpecialite(apprenant.classe, apprenant.specialite);
+  const nm = extraireClasseEtSpecialite(matiere.classe, matiere.specialite);
+  if (na.classe !== nm.classe) return false;
+  if (!nm.specialite) return true;
+  return (na.specialite ?? "").toUpperCase() === nm.specialite.toUpperCase();
+}
+
 export const JOURS_SEMAINE = [
   { numero: 1, libelle: "Lundi", court: "Lun" },
   { numero: 2, libelle: "Mardi", court: "Mar" },
@@ -194,3 +274,12 @@ export const JOURS_SEMAINE = [
 ] as const;
 
 export const JOURS_COURS_DEFAUT = [1, 2, 3, 4, 5, 6] as const;
+
+/** Jours dont l'horaire des créneaux est fixé à 16:00 - 18:00 (Lundi, Mardi, Jeudi, Vendredi). */
+export const JOURS_CRENEAU_FIXE = [1, 2, 4, 5] as const;
+export const CRENEAU_FIXE_DEBUT = "16:00";
+export const CRENEAU_FIXE_FIN = "18:00";
+
+export function estJourCreneauFixe(jourSemaine: number): boolean {
+  return (JOURS_CRENEAU_FIXE as readonly number[]).includes(jourSemaine);
+}

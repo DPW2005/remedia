@@ -183,6 +183,7 @@ export async function modifierSeanceAction(donnees: unknown): Promise<ResultatAc
         statut: d.statut,
         enseignantId: seance.coursPlanifie.enseignantId,
         classe: classeVersLibelle(seance.coursPlanifie.matiere.classe),
+        specialite: seance.coursPlanifie.matiere.specialite,
       },
       autresSeances.map((s) => ({
         id: s.id,
@@ -194,6 +195,7 @@ export async function modifierSeanceAction(donnees: unknown): Promise<ResultatAc
         enseignantId: s.coursPlanifie.enseignantId,
         enseignantNomComplet: `${s.coursPlanifie.enseignant.nom} ${s.coursPlanifie.enseignant.prenom}`,
         classe: classeVersLibelle(s.coursPlanifie.matiere.classe),
+        specialite: s.coursPlanifie.matiere.specialite,
         matiereNom: s.coursPlanifie.matiere.nom,
       })),
     );

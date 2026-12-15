@@ -1,5 +1,9 @@
 import { StatutSeance } from "@prisma/client";
-import { classesPartagentEleves, type ClasseNom } from "@/lib/constants";
+import {
+  classesSpecialitesPartagentEleves,
+  formaterClasseSpecialite,
+  type ClasseNom,
+} from "@/lib/constants";
 import { intervallesSeChevauchent } from "@/lib/dates";
 
 export interface CreneauPourGeneration {
@@ -30,6 +34,7 @@ export interface SeancePourConflit {
   enseignantId: string;
   enseignantNomComplet: string;
   classe: ClasseNom;
+  specialite?: string | null;
   matiereNom: string;
 }
 
@@ -126,6 +131,7 @@ export function detecterConflitSeance(
     statut: StatutSeance;
     enseignantId: string;
     classe: ClasseNom;
+    specialite?: string | null;
   },
   existantes: SeancePourConflit[],
 ): { enConflit: boolean; message?: string } {
@@ -150,17 +156,24 @@ export function detecterConflitSeance(
       continue;
     }
 
+    const libEx = formaterClasseSpecialite(s.classe, s.specialite);
+
     if (s.enseignantId === candidat.enseignantId) {
       return {
         enConflit: true,
-        message: `Conflit enseignant : ${s.enseignantNomComplet} a déjà « ${s.matiereNom} (${s.classe}) » le ${s.dateIso} de ${s.heureDebut} à ${s.heureFin}.`,
+        message: `Conflit enseignant : ${s.enseignantNomComplet} a déjà « ${s.matiereNom} (${libEx}) » le ${s.dateIso} de ${s.heureDebut} à ${s.heureFin}.`,
       };
     }
 
-    if (classesPartagentEleves(candidat.classe, s.classe)) {
+    if (
+      classesSpecialitesPartagentEleves(
+        { classe: candidat.classe, specialite: candidat.specialite },
+        { classe: s.classe, specialite: s.specialite },
+      )
+    ) {
       return {
         enConflit: true,
-        message: `Conflit de classe : ${s.classe} a déjà « ${s.matiereNom} » le ${s.dateIso} de ${s.heureDebut} à ${s.heureFin}.`,
+        message: `Conflit de classe : ${libEx} a déjà « ${s.matiereNom} » le ${s.dateIso} de ${s.heureDebut} à ${s.heureFin}.`,
       };
     }
 
@@ -168,7 +181,7 @@ export function detecterConflitSeance(
     if (salleCand && salleEx && salleCand === salleEx) {
       return {
         enConflit: true,
-        message: `Conflit de salle : « ${s.salle} » est déjà occupée par « ${s.matiereNom} (${s.classe}) » le ${s.dateIso} de ${s.heureDebut} à ${s.heureFin}.`,
+        message: `Conflit de salle : « ${s.salle} » est déjà occupée par « ${s.matiereNom} (${libEx}) » le ${s.dateIso} de ${s.heureDebut} à ${s.heureFin}.`,
       };
     }
   }

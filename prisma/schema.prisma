@@ -219,6 +219,7 @@ model Matiere {
   nom              String
   departementId    String
   classe           Classe
+  specialite       String?
   coefficient      Decimal   @db.Decimal(4, 2)
   anneeScolaireId  String
   deletedAt        DateTime?
@@ -231,7 +232,7 @@ model Matiere {
   anneeScolaire  AnneeScolaire   @relation(fields: [anneeScolaireId], references: [id])
   coursPlanifies CoursPlanifie[]
 
-  @@index([anneeScolaireId, classe, deletedAt])
+  @@index([anneeScolaireId, classe, specialite, deletedAt])
   @@index([departementId, deletedAt])
 }
 

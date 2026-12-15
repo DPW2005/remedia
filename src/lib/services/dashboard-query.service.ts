@@ -291,7 +291,13 @@ export async function chargerDonneesDashboard(params: {
       const eleves = appActifsParClasse.get(cl) ?? [];
       if (eleves.length === 0) continue;
 
-      const evals = ex.evaluations.filter((ev) => classeVersLibelle(ev.coursPlanifie.matiere.classe) === cl);
+      const evals = ex.evaluations.filter(
+        (ev) =>
+          resoudreClasseEffectiveApprenant(
+            classeVersLibelle(ev.coursPlanifie.matiere.classe),
+            ev.coursPlanifie.matiere.specialite,
+          ) === cl,
+      );
       if (evals.length === 0) continue;
 
       const matieres = evals.map((ev) => ({

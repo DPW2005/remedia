@@ -189,7 +189,11 @@ export async function genererDonneesRapport(params: {
     const resultatsParClasse = CLASSES_LISTE.map((cl) => {
       const eleves = actifsParClasse.get(cl) ?? [];
       const evals = ex.evaluations.filter(
-        (ev) => classeVersLibelle(ev.coursPlanifie.matiere.classe) === cl,
+        (ev) =>
+          resoudreClasseEffectiveApprenant(
+            classeVersLibelle(ev.coursPlanifie.matiere.classe),
+            ev.coursPlanifie.matiere.specialite,
+          ) === cl,
       );
       if (eleves.length === 0 || evals.length === 0) return null;
 

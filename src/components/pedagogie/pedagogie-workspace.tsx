@@ -20,6 +20,7 @@ export function PedagogieWorkspace({
   anneeScolaireId,
   anneeCloturee,
   estAdmin,
+  specialitesApprenants,
   departements,
   enseignants,
   matieres,
@@ -30,6 +31,7 @@ export function PedagogieWorkspace({
   anneeScolaireId: string;
   anneeCloturee: boolean;
   estAdmin: boolean;
+  specialitesApprenants: Record<string, string[]>;
   departements: DepartementDto[];
   enseignants: EnseignantDto[];
   matieres: MatiereDto[];
@@ -80,6 +82,7 @@ export function PedagogieWorkspace({
           <MatieresTab
             matieres={matieres}
             departements={departements}
+            specialitesApprenants={specialitesApprenants}
             anneeScolaireId={anneeScolaireId}
             lectureSeule={lectureSeule}
           />

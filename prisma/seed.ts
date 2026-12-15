@@ -355,6 +355,7 @@ async function main() {
     nom: string;
     deptId: string;
     classe: Classe;
+    specialite?: string | null;
     coef: number;
     ensId: string;
     creneaux: Array<{ jour: number; debut: string; fin: string; salle?: string }>;
@@ -364,6 +365,7 @@ async function main() {
         nom: params.nom,
         departementId: params.deptId,
         classe: params.classe,
+        specialite: params.specialite ?? null,
         coefficient: params.coef,
         anneeScolaireId: anneeEnCours.id,
       },
@@ -398,7 +400,7 @@ async function main() {
     coef: 4,
     ensId: ensMaths1.id,
     creneaux: [
-      { jour: 1, debut: "15:30", fin: "17:30", salle: "Salle A1" },
+      { jour: 1, debut: "16:00", fin: "18:00", salle: "Salle A1" },
       { jour: 6, debut: "08:00", fin: "10:00", salle: "Salle A1" },
     ],
   });
@@ -418,10 +420,11 @@ async function main() {
   const c3eAll = await creerCoursAvecCreneaux({
     nom: "Allemand",
     deptId: deptLangues.id,
-    classe: Classe.TROISIEME_ALL,
+    classe: Classe.TROISIEME,
+    specialite: "ALL",
     coef: 2,
     ensId: ensLangues1.id,
-    creneaux: [{ jour: 5, debut: "15:30", fin: "17:30", salle: "Salle B2" }],
+    creneaux: [{ jour: 5, debut: "16:00", fin: "18:00", salle: "Salle B2" }],
   });
 
   const cPsPhys = await creerCoursAvecCreneaux({
@@ -431,7 +434,7 @@ async function main() {
     coef: 4,
     ensId: ensPhys1.id,
     creneaux: [
-      { jour: 2, debut: "15:30", fin: "17:30", salle: "Salle B1" },
+      { jour: 2, debut: "16:00", fin: "18:00", salle: "Salle B1" },
       { jour: 6, debut: "08:00", fin: "10:00", salle: "Salle B1" },
     ],
   });
@@ -439,11 +442,12 @@ async function main() {
   const cPcMaths = await creerCoursAvecCreneaux({
     nom: "Mathématiques",
     deptId: deptMaths.id,
-    classe: Classe.PC,
+    classe: Classe.PS,
+    specialite: "C",
     coef: 5,
     ensId: ensMaths2.id,
     creneaux: [
-      { jour: 4, debut: "15:30", fin: "17:30", salle: "Salle B1" },
+      { jour: 4, debut: "16:00", fin: "18:00", salle: "Salle B1" },
       { jour: 6, debut: "10:15", fin: "12:15", salle: "Salle B1" },
     ],
   });
@@ -455,19 +459,20 @@ async function main() {
     coef: 6,
     ensId: ensMaths1.id,
     creneaux: [
-      { jour: 2, debut: "15:30", fin: "17:30", salle: "Salle C1" },
-      { jour: 4, debut: "15:30", fin: "17:30", salle: "Salle C1" },
+      { jour: 2, debut: "16:00", fin: "18:00", salle: "Salle C1" },
+      { jour: 4, debut: "16:00", fin: "18:00", salle: "Salle C1" },
     ],
   });
 
   const cTdSvt = await creerCoursAvecCreneaux({
     nom: "SVT",
     deptId: deptSvt.id,
-    classe: Classe.TD,
+    classe: Classe.TS,
+    specialite: "D",
     coef: 4,
     ensId: ensSvt1.id,
     creneaux: [
-      { jour: 1, debut: "15:30", fin: "17:30", salle: "Salle C2" },
+      { jour: 1, debut: "16:00", fin: "18:00", salle: "Salle C2" },
       { jour: 6, debut: "08:00", fin: "10:00", salle: "Salle C2" },
     ],
   });
@@ -475,7 +480,8 @@ async function main() {
   const cTcPhys = await creerCoursAvecCreneaux({
     nom: "Physique",
     deptId: deptPhys.id,
-    classe: Classe.TC,
+    classe: Classe.TS,
+    specialite: "C",
     coef: 5,
     ensId: ensPhys2.id,
     creneaux: [{ jour: 3, debut: "15:30", fin: "17:30", salle: "Salle C1" }],
@@ -487,7 +493,7 @@ async function main() {
     classe: Classe.PA4,
     coef: 4,
     ensId: ensLettres1.id,
-    creneaux: [{ jour: 5, debut: "15:30", fin: "17:30", salle: "Salle D1" }],
+    creneaux: [{ jour: 5, debut: "16:00", fin: "18:00", salle: "Salle D1" }],
   });
 
   // Cours volontairement sans créneau (anomalie seed)
@@ -765,8 +771,8 @@ async function main() {
         creneauSourceId: c3eMaths.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 14),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle A1",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -785,8 +791,8 @@ async function main() {
         creneauSourceId: c3eAll.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 11),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle B2",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -795,8 +801,8 @@ async function main() {
         creneauSourceId: cTsMaths.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 15),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle C1",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -805,8 +811,8 @@ async function main() {
         creneauSourceId: cPcMaths.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 17),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle B1",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -815,8 +821,8 @@ async function main() {
         creneauSourceId: cTdSvt.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 14),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle C2",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -835,8 +841,8 @@ async function main() {
         creneauSourceId: cPa4Fr.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 11),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle D1",
         statut: StatutSeance.PLANIFIEE,
       },

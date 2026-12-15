@@ -1,4 +1,10 @@
-import { classesPartagentEleves, JOURS_SEMAINE, type ClasseNom } from "@/lib/constants";
+import {
+  classesSpecialitesPartagentEleves,
+  extraireClasseEtSpecialite,
+  formaterClasseSpecialite,
+  JOURS_SEMAINE,
+  type ClasseNom,
+} from "@/lib/constants";
 import { intervallesSeChevauchent } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 
@@ -12,6 +18,7 @@ export interface CreneauExistantPourControle {
   enseignantId: string;
   enseignantNomComplet: string;
   classe: ClasseNom;
+  specialite?: string | null;
   matiereNom: string;
 }
 
@@ -24,6 +31,7 @@ export interface CandidatCreneau {
   salle?: string | null;
   enseignantId: string;
   classe: ClasseNom;
+  specialite?: string | null;
 }
 
 export interface ResultatConflitCreneau {
@@ -70,23 +78,32 @@ export function detecterConflitCreneau(
       continue;
     }
 
+    const libExistant = formaterClasseSpecialite(existant.classe, existant.specialite);
+
     if (existant.enseignantId === candidat.enseignantId) {
       return {
         enConflit: true,
         type: "ENSEIGNANT",
-        message: `Conflit enseignant : ${existant.enseignantNomComplet} a déjà « ${existant.matiereNom} (${existant.classe}) » le ${jourTxt} de ${existant.heureDebut} à ${existant.heureFin}.`,
+        message: `Conflit enseignant : ${existant.enseignantNomComplet} a déjà « ${existant.matiereNom} (${libExistant}) » le ${jourTxt} de ${existant.heureDebut} à ${existant.heureFin}.`,
       };
     }
 
-    if (classesPartagentEleves(candidat.classe, existant.classe)) {
+    if (
+      classesSpecialitesPartagentEleves(
+        { classe: candidat.classe, specialite: candidat.specialite },
+        { classe: existant.classe, specialite: existant.specialite },
+      )
+    ) {
+      const nc = extraireClasseEtSpecialite(candidat.classe, candidat.specialite);
+      const ne = extraireClasseEtSpecialite(existant.classe, existant.specialite);
       const precisionTronc =
-        candidat.classe !== existant.classe
-          ? ` (tronc commun avec ${existant.classe})`
+        nc.specialite !== ne.specialite
+          ? ` (tronc commun avec ${libExistant})`
           : "";
       return {
         enConflit: true,
         type: "CLASSE",
-        message: `Conflit de classe${precisionTronc} : la classe ${existant.classe} a déjà « ${existant.matiereNom} » le ${jourTxt} de ${existant.heureDebut} à ${existant.heureFin}.`,
+        message: `Conflit de classe${precisionTronc} : la classe ${libExistant} a déjà « ${existant.matiereNom} » le ${jourTxt} de ${existant.heureDebut} à ${existant.heureFin}.`,
       };
     }
 
@@ -95,7 +112,7 @@ export function detecterConflitCreneau(
       return {
         enConflit: true,
         type: "SALLE",
-        message: `Conflit de salle : « ${existant.salle} » est déjà occupée par « ${existant.matiereNom} (${existant.classe}) » le ${jourTxt} de ${existant.heureDebut} à ${existant.heureFin}.`,
+        message: `Conflit de salle : « ${existant.salle} » est déjà occupée par « ${existant.matiereNom} (${libExistant}) » le ${jourTxt} de ${existant.heureDebut} à ${existant.heureFin}.`,
       };
     }
   }
@@ -155,6 +172,7 @@ export async function verifierConflitsCreneauEnBase(params: {
     enseignantId: c.coursPlanifie.enseignantId,
     enseignantNomComplet: `${c.coursPlanifie.enseignant.nom} ${c.coursPlanifie.enseignant.prenom}`,
     classe: classeVersLibelle(c.coursPlanifie.matiere.classe),
+    specialite: c.coursPlanifie.matiere.specialite,
     matiereNom: c.coursPlanifie.matiere.nom,
   }));
 
@@ -168,6 +186,7 @@ export async function verifierConflitsCreneauEnBase(params: {
       salle: params.salle ?? null,
       enseignantId: cours.enseignantId,
       classe: classeVersLibelle(cours.matiere.classe),
+      specialite: cours.matiere.specialite,
     },
     existants,
   );
