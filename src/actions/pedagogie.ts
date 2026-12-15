@@ -268,6 +268,7 @@ export async function enregistrerMatiereAction(donnees: unknown): Promise<Result
         api: "enregistrerMatiereAction",
       });
       revalidatePath("/cours");
+      revalidatePath("/emploi-du-temps");
       return { ok: true, message: "Matière mise à jour." };
     }
 
@@ -287,6 +288,7 @@ export async function enregistrerMatiereAction(donnees: unknown): Promise<Result
       api: "enregistrerMatiereAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Matière créée." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -443,6 +445,7 @@ export async function enregistrerCoursPlanifieAction(
         api: "enregistrerCoursPlanifieAction",
       });
       revalidatePath("/cours");
+      revalidatePath("/emploi-du-temps");
       return { ok: true, message: "Cours mis à jour." };
     }
 
@@ -455,6 +458,7 @@ export async function enregistrerCoursPlanifieAction(
       api: "enregistrerCoursPlanifieAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Cours planifié créé." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -492,6 +496,7 @@ export async function supprimerCoursPlanifieAction(id: string): Promise<Resultat
       api: "supprimerCoursPlanifieAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Cours et créneaux associés déplacés dans la corbeille." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -550,6 +555,7 @@ export async function enregistrerCreneauAction(donnees: unknown): Promise<Result
         api: "enregistrerCreneauAction",
       });
       revalidatePath("/cours");
+      revalidatePath("/emploi-du-temps");
       return { ok: true, message: "Créneau horaire mis à jour." };
     }
 
@@ -568,6 +574,7 @@ export async function enregistrerCreneauAction(donnees: unknown): Promise<Result
       api: "enregistrerCreneauAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Créneau horaire ajouté." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -599,6 +606,7 @@ export async function supprimerCreneauAction(id: string): Promise<ResultatAction
       api: "supprimerCreneauAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Créneau déplacé dans la corbeille." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
