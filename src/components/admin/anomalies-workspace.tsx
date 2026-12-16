@@ -66,6 +66,9 @@ export function AnomaliesWorkspace({
             <option value="MOYENNE">
               Gravité moyenne ({anomalies.filter((a) => a.gravite === "MOYENNE").length})
             </option>
+            <option value="INFO">
+              Informations ({anomalies.filter((a) => a.gravite === "INFO").length})
+            </option>
           </select>
 
           <select
@@ -114,11 +117,21 @@ export function AnomaliesWorkspace({
                       className={
                         a.gravite === "HAUTE"
                           ? "h-4 w-4 text-destructive"
-                          : "h-4 w-4 text-amber-600 dark:text-amber-400"
+                          : a.gravite === "INFO"
+                            ? "h-4 w-4 text-sky-600 dark:text-sky-400"
+                            : "h-4 w-4 text-amber-600 dark:text-amber-400"
                       }
                     />
                     <span className="font-semibold">{a.titre}</span>
-                    <Badge variant={a.gravite === "HAUTE" ? "destructive" : "warning"}>
+                    <Badge
+                      variant={
+                        a.gravite === "HAUTE"
+                          ? "destructive"
+                          : a.gravite === "INFO"
+                            ? "secondary"
+                            : "warning"
+                      }
+                    >
                       {LIBELLES_TYPES_ANOMALIES[a.type]}
                     </Badge>
                   </div>

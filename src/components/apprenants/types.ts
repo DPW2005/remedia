@@ -28,6 +28,7 @@ export interface ApprenantDto {
   tuteurNomComplet: string | null;
   tuteurTelephone: string | null;
   statut: StatutApprenant;
+  aBadge: boolean;
   dateEnregistrementFr: string;
   anneeScolaireId: string;
 }

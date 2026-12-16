@@ -77,6 +77,9 @@ export async function GET(req: NextRequest) {
     sSynth.addRow(["Suspendus", rapport.effectifs.suspendus]);
     sSynth.addRow(["Exclus", rapport.effectifs.exclus]);
     sSynth.addRow(["Inscriptions sur la période", rapport.effectifs.inscriptionsPeriode]);
+    sSynth.addRow(["Badges produits (actifs)", rapport.badges.actifsAvecBadge]);
+    sSynth.addRow(["Actifs sans badge", rapport.badges.actifsSansBadge]);
+    sSynth.addRow(["Couverture badges actifs (%)", rapport.badges.tauxActifs]);
     sSynth.addRow(["Séances tenues", rapport.seances.tenues]);
     sSynth.addRow(["Séances planifiées", rapport.seances.planifiees]);
     sSynth.addRow(["Séances annulées", rapport.seances.annulees]);
@@ -89,6 +92,8 @@ export async function GET(req: NextRequest) {
       "Classe",
       "Spécialité",
       "Effectif actif",
+      "Badges produits",
+      "Sans badge",
       "Pointages",
       "Présents",
       "Absents",
@@ -99,6 +104,8 @@ export async function GET(req: NextRequest) {
         r.classe,
         r.specialite ?? "—",
         r.effectifActif,
+        r.badgesProduits,
+        r.badgesManquants,
         r.totalPointages,
         r.presents,
         r.absents,
@@ -265,14 +272,19 @@ export async function GET(req: NextRequest) {
         canvas: [{ type: "line", x1: 0, y1: 0, x2: 531, y2: 0, lineWidth: 1.5, lineColor: VERT_CRECK }],
         margin: [0, 10, 0, 6],
       },
-      { text: "1. Synthèse générale (Effectifs, Séances & Assiduité)", style: "section" },
+      { text: "1. Synthèse générale (Effectifs, Badges, Séances & Assiduité)", style: "section" },
       {
         table: {
-          widths: ["*", "*", "*"],
+          widths: ["*", "*", "*", "*"],
           body: [
             [
               {
                 text: `Effectif total : ${rapport.effectifs.total}\nActifs : ${rapport.effectifs.actifs} · Suspendus : ${rapport.effectifs.suspendus} · Exclus : ${rapport.effectifs.exclus}\nInscriptions période : ${rapport.effectifs.inscriptionsPeriode}`,
+                margin: [6, 6, 6, 6],
+                fillColor: "#f7faf8",
+              },
+              {
+                text: `Badges d'accès (actifs)\nProduits : ${rapport.badges.actifsAvecBadge} / ${rapport.effectifs.actifs} (${rapport.badges.tauxActifs} %)\nSans badge : ${rapport.badges.actifsSansBadge}`,
                 margin: [6, 6, 6, 6],
                 fillColor: "#f7faf8",
               },
@@ -300,12 +312,13 @@ export async function GET(req: NextRequest) {
       {
         table: {
           headerRows: 1,
-          widths: [60, "*", 65, 60, 55, 55, 55],
+          widths: [52, "*", 52, 54, 52, 48, 48, 48],
           body: [
             [
               "Classe",
               "Spécialité",
-              "Effectif actif",
+              "Effectif",
+              "Badges",
               "Pointages",
               "Présents",
               "Absents",
@@ -318,6 +331,7 @@ export async function GET(req: NextRequest) {
               { text: c.classe, style: "td" },
               { text: c.specialite ?? "—", style: "td" },
               { text: String(c.effectifActif), style: "td" },
+              { text: `${c.badgesProduits}/${c.effectifActif}`, style: "td" },
               { text: String(c.totalPointages), style: "td" },
               { text: String(c.presents), style: "td" },
               { text: String(c.absents), style: "td" },

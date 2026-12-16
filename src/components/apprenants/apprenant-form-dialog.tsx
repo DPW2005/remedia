@@ -99,6 +99,7 @@ export function ApprenantFormDialog({
     apprenantEdit?.statut ?? StatutApprenant.ACTIF,
   );
   const [motifChangement, setMotifChangement] = useState("");
+  const [aBadge, setABadge] = useState(apprenantEdit?.aBadge ?? false);
   const [malade, setMalade] = useState(apprenantEdit?.malade ?? false);
   const [detailsMaladie, setDetailsMaladie] = useState(apprenantEdit?.detailsMaladie ?? "");
 
@@ -182,6 +183,7 @@ export function ApprenantFormDialog({
         detailsMaladie: malade ? detailsMaladie : null,
         lieuResidence,
         statut,
+        aBadge,
         anneeScolaireId,
         motifChangement: classeOuStatutModifie ? motifChangement : null,
         modeTuteur,
@@ -396,6 +398,18 @@ export function ApprenantFormDialog({
               />
             </div>
           )}
+
+          <div className="rounded-md border p-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={aBadge}
+                onChange={(e) => setABadge(e.target.checked)}
+                className="h-4 w-4 rounded border-input accent-primary"
+              />
+              A son badge (badge d&apos;accès déjà produit)
+            </label>
+          </div>
 
           {/* Section médicale */}
           <div className="space-y-2 rounded-md border p-3">

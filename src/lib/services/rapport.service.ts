@@ -22,6 +22,8 @@ export interface RapportPresenceClasseRow {
   specialite: string | null;
   classeAffichee: string;
   effectifActif: number;
+  badgesProduits: number;
+  badgesManquants: number;
   totalPointages: number;
   presents: number;
   absents: number;
@@ -52,6 +54,12 @@ export interface RapportPeriodiqueData {
     suspendus: number;
     exclus: number;
     inscriptionsPeriode: number;
+  };
+  badges: {
+    totalAvecBadge: number;
+    actifsAvecBadge: number;
+    actifsSansBadge: number;
+    tauxActifs: number;
   };
   seances: {
     total: number;
@@ -123,6 +131,7 @@ export function calculerDonneesRapport(params: {
     classe: ClasseNom;
     specialite?: string | null;
     statut: StatutApprenant;
+    aBadge?: boolean;
     dateEnregistrementMs: number;
   }>;
   seances: Array<{ statut: StatutSeance }>;
@@ -150,6 +159,8 @@ export function calculerDonneesRapport(params: {
   let suspendus = 0;
   let exclus = 0;
   let inscriptionsPeriode = 0;
+  let totalAvecBadge = 0;
+  let actifsAvecBadge = 0;
 
   const couplesMap = new Map<
     string,
@@ -157,7 +168,7 @@ export function calculerDonneesRapport(params: {
   >();
   const actifsParCouple = new Map<
     string,
-    Array<{ id: string; nom: string; prenom: string }>
+    Array<{ id: string; nom: string; prenom: string; aBadge: boolean }>
   >();
 
   const enregistrerCouple = (classeRaw: ClasseNom, specRaw?: string | null) => {
@@ -170,8 +181,12 @@ export function calculerDonneesRapport(params: {
   };
 
   for (const a of params.apprenants) {
-    if (a.statut === StatutApprenant.ACTIF) actifs += 1;
-    else if (a.statut === StatutApprenant.SUSPENDU) suspendus += 1;
+    const aSonBadge = Boolean(a.aBadge);
+    if (aSonBadge) totalAvecBadge += 1;
+    if (a.statut === StatutApprenant.ACTIF) {
+      actifs += 1;
+      if (aSonBadge) actifsAvecBadge += 1;
+    } else if (a.statut === StatutApprenant.SUSPENDU) suspendus += 1;
     else exclus += 1;
 
     if (
@@ -184,7 +199,7 @@ export function calculerDonneesRapport(params: {
     if (a.statut === StatutApprenant.ACTIF) {
       const { cle } = enregistrerCouple(a.classe, a.specialite);
       const list = actifsParCouple.get(cle) ?? [];
-      list.push({ id: a.id, nom: a.nom, prenom: a.prenom });
+      list.push({ id: a.id, nom: a.nom, prenom: a.prenom, aBadge: aSonBadge });
       actifsParCouple.set(cle, list);
     }
   }
@@ -220,12 +235,16 @@ export function calculerDonneesRapport(params: {
     .map((c) => {
       const statuts = presencesParCle.get(c.cle) ?? [];
       const calc = calculerTauxPresence(statuts);
+      const elevesCouple = actifsParCouple.get(c.cle) ?? [];
+      const badgesProduits = elevesCouple.filter((e) => e.aBadge).length;
       return {
         cle: c.cle,
         classe: c.classe,
         specialite: c.specialite,
         classeAffichee: formaterClasseSpecialite(c.classe, c.specialite),
-        effectifActif: (actifsParCouple.get(c.cle) ?? []).length,
+        effectifActif: elevesCouple.length,
+        badgesProduits,
+        badgesManquants: Math.max(0, elevesCouple.length - badgesProduits),
         totalPointages: calc.total,
         presents: calc.presents,
         absents: calc.absents,
@@ -315,6 +334,12 @@ export function calculerDonneesRapport(params: {
       exclus,
       inscriptionsPeriode,
     },
+    badges: {
+      totalAvecBadge,
+      actifsAvecBadge,
+      actifsSansBadge: Math.max(0, actifs - actifsAvecBadge),
+      tauxActifs: actifs === 0 ? 0 : Math.round((actifsAvecBadge / actifs) * 1000) / 10,
+    },
     seances: {
       total: params.seances.length,
       tenues,
@@ -356,6 +381,7 @@ export async function genererDonneesRapport(params: {
         classe: true,
         specialite: true,
         statut: true,
+        aBadge: true,
         dateEnregistrement: true,
       },
     }),
@@ -412,6 +438,7 @@ export async function genererDonneesRapport(params: {
       classe: classeVersLibelle(a.classe),
       specialite: a.specialite,
       statut: a.statut,
+      aBadge: a.aBadge,
       dateEnregistrementMs: a.dateEnregistrement.getTime(),
     })),
     seances,

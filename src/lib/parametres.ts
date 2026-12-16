@@ -1,4 +1,5 @@
 import { TypeParametre } from "@prisma/client";
+import { BADGE_TEMPLATE } from "./badges/template";
 import { APP_IDENTITY, JOURS_COURS_DEFAUT } from "./constants";
 import { prisma } from "./prisma";
 
@@ -23,6 +24,16 @@ export const PARAMETRES_DEFAUT = {
   drive_folder_name: "Remedia Backups",
   drive_redirect_uri: "",
   drive_scope: "",
+  badge_largeur_mm: BADGE_TEMPLATE.dimensionsDefaut.largeurMm,
+  badge_hauteur_mm: BADGE_TEMPLATE.dimensionsDefaut.hauteurMm,
+  badge_ecart_mm: BADGE_TEMPLATE.dimensionsDefaut.ecartMm,
+  badge_reglement_texte: BADGE_TEMPLATE.textes.reglementDefaut as string,
+  badge_contacts: BADGE_TEMPLATE.textes.contactsDefaut as string,
+  badge_signature: BADGE_TEMPLATE.textes.signatureRectoDefaut as string,
+  badge_annee_libelle: "",
+  badge_couleur_3eme: BADGE_TEMPLATE.couleursNiveauxDefaut["3ème"] as string,
+  badge_couleur_premiere: BADGE_TEMPLATE.couleursNiveauxDefaut.Première as string,
+  badge_couleur_terminale: BADGE_TEMPLATE.couleursNiveauxDefaut.Terminale as string,
 } as const;
 
 export type CleParametre = keyof typeof PARAMETRES_DEFAUT;
@@ -48,6 +59,16 @@ export interface ParametresApplication {
   drive_folder_name: string;
   drive_redirect_uri: string;
   drive_scope: string;
+  badge_largeur_mm: number;
+  badge_hauteur_mm: number;
+  badge_ecart_mm: number;
+  badge_reglement_texte: string;
+  badge_contacts: string;
+  badge_signature: string;
+  badge_annee_libelle: string;
+  badge_couleur_3eme: string;
+  badge_couleur_premiere: string;
+  badge_couleur_terminale: string;
 }
 
 /**
@@ -169,5 +190,30 @@ export async function getParametres(): Promise<ParametresApplication> {
     drive_folder_name: lireChaine("drive_folder_name", driveEnv.drive_folder_name),
     drive_redirect_uri: lireChaine("drive_redirect_uri", driveEnv.drive_redirect_uri),
     drive_scope: lireChaine("drive_scope", driveEnv.drive_scope),
+    badge_largeur_mm: lireNombre("badge_largeur_mm", PARAMETRES_DEFAUT.badge_largeur_mm),
+    badge_hauteur_mm: lireNombre("badge_hauteur_mm", PARAMETRES_DEFAUT.badge_hauteur_mm),
+    badge_ecart_mm: lireNombre("badge_ecart_mm", PARAMETRES_DEFAUT.badge_ecart_mm),
+    badge_reglement_texte: lireChaine(
+      "badge_reglement_texte",
+      PARAMETRES_DEFAUT.badge_reglement_texte,
+    ),
+    badge_contacts: lireChaine("badge_contacts", PARAMETRES_DEFAUT.badge_contacts),
+    badge_signature: lireChaine("badge_signature", PARAMETRES_DEFAUT.badge_signature),
+    badge_annee_libelle: lireChaine(
+      "badge_annee_libelle",
+      PARAMETRES_DEFAUT.badge_annee_libelle,
+    ),
+    badge_couleur_3eme: lireChaine(
+      "badge_couleur_3eme",
+      PARAMETRES_DEFAUT.badge_couleur_3eme,
+    ),
+    badge_couleur_premiere: lireChaine(
+      "badge_couleur_premiere",
+      PARAMETRES_DEFAUT.badge_couleur_premiere,
+    ),
+    badge_couleur_terminale: lireChaine(
+      "badge_couleur_terminale",
+      PARAMETRES_DEFAUT.badge_couleur_terminale,
+    ),
   };
 }

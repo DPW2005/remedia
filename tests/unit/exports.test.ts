@@ -1,7 +1,10 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { genererClasseurExcel } from "@/lib/services/exports/excel-export.service";
-import { genererTableauPdf } from "@/lib/services/exports/pdf-export.service";
+import {
+  genererEmploiDuTempsPdf,
+  genererTableauPdf,
+} from "@/lib/services/exports/pdf-export.service";
 
 describe("exports PDF et Excel — surbrillance rouge des refusés", () => {
   it("applique une surbrillance rouge aux lignes refusées dans l'export Excel", async () => {
@@ -60,5 +63,55 @@ describe("exports PDF et Excel — surbrillance rouge des refusés", () => {
 
     expect(pdf.subarray(0, 5).toString("utf8")).toBe("%PDF-");
     expect(pdf.length).toBeGreaterThan(500);
+  });
+
+  it("génère un PDF soigné pour l'emploi du temps hebdomadaire", async () => {
+    const pdf = await genererEmploiDuTempsPdf({
+      anneeLibelle: "2026-2027",
+      sousTitre: "Emploi du temps type défini par les créneaux horaires",
+      filtresResume: "Filtres appliqués : Classe : 3ème",
+      jours: [
+        { numero: 1, libelle: "Lundi" },
+        { numero: 6, libelle: "Samedi" },
+      ],
+      lignes: [{ cle: "3ème::ALL", classe: "3ème", specialite: "ALL" }],
+      creneaux: [
+        {
+          id: "cr-1",
+          jourSemaine: 1,
+          heureDebut: "16:00",
+          heureFin: "18:00",
+          salle: "Salle A1",
+          coursPlanifieId: "c-1",
+          matiereNom: "Mathématiques",
+          classe: "3ème",
+          specialite: null,
+          enseignantId: "e-1",
+          enseignantNomComplet: "TCHOUNKEU Marcel",
+          enseignantNom: "TCHOUNKEU M.",
+          departementId: "d-1",
+          departementNom: "Mathématiques",
+        },
+        {
+          id: "cr-2",
+          jourSemaine: 6,
+          heureDebut: "08:00",
+          heureFin: "10:00",
+          salle: "Salle B2",
+          coursPlanifieId: "c-2",
+          matiereNom: "Allemand",
+          classe: "3ème",
+          specialite: "ALL",
+          enseignantId: "e-2",
+          enseignantNomComplet: "NGA Brigitte",
+          enseignantNom: "NGA B.",
+          departementId: "d-2",
+          departementNom: "Langues",
+        },
+      ],
+    });
+
+    expect(pdf.subarray(0, 5).toString("utf8")).toBe("%PDF-");
+    expect(pdf.length).toBeGreaterThan(1000);
   });
 });

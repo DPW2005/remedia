@@ -192,6 +192,7 @@ export async function enregistrerApprenantAction(
             lieuResidence: d.lieuResidence,
             tuteurId: tuteurIdFinal,
             statut: d.statut,
+            aBadge: d.aBadge,
           },
         });
 
@@ -229,12 +230,16 @@ export async function enregistrerApprenantAction(
       });
 
       // Ne jamais enregistrer les détails médicaux dans les logs
+      const badgeModifie = existant.aBadge !== d.aBadge;
       await enregistrerLog({
         utilisateurId: user.id,
-        message: `Modification de l'apprenant #${existant.id} (${nomNormalise} ${d.prenom})`,
+        message: `Modification de l'apprenant #${existant.id} (${nomNormalise} ${d.prenom})${
+          badgeModifie ? ` — aBadge = ${d.aBadge ? "oui" : "non"}` : ""
+        }`,
         api: "enregistrerApprenantAction",
       });
       revalidatePath("/apprenants");
+      revalidatePath("/apprenants/badges");
       revalidatePath(`/apprenants/${existant.id}`);
       revalidatePath("/tuteurs");
       revalidatePath("/");
@@ -280,6 +285,7 @@ export async function enregistrerApprenantAction(
           lieuResidence: d.lieuResidence,
           tuteurId: tuteurIdFinal,
           statut: d.statut,
+          aBadge: d.aBadge,
           dateEnregistrement: maintenant,
           anneeScolaireId: d.anneeScolaireId,
         },

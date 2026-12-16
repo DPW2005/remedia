@@ -2,6 +2,21 @@
 
 Toutes les évolutions notables de l'application **Remedia** (CCRN · CRECK — COMTI) sont consignées dans ce fichier.
 
+## [v0.3-badges] — Gestion et impression des badges des élèves
+
+- **Modèle de données & Paramètres** :
+  - Ajout de `Apprenant.aBadge` (`Boolean @default(false)`, migration `20261216222500_apprenant_badge`) dans les formulaires d'apprenants, la liste `/apprenants` (colonne + filtre + export Excel), l'import Excel (`a_son_badge`), le modèle `modele-import-remedia.xlsx` et `prisma/seed.ts`.
+  - Ajout des réglages `ADMIN` dans `/admin/parametres` : dimensions du badge (défaut B7 `88 × 125 mm`), écart (`12 mm`), signature, année affichée, contacts CRECK et texte complet du règlement intérieur (verso).
+- **Modèle vectoriel partagé & PDF A4 Recto et verso** :
+  - Génération 100 % vectorielle partagée (`BadgeRectoSvg` / `BadgeVersoSvg` dans `src/components/badges/badge-card-svg.tsx`, tokens centralisés dans `src/lib/badges/template.ts`) utilisant le logo local et la police embarquée `Roboto` (hors ligne).
+  - Route `POST /api/badges/pdf` générant à la demande (sans stockage disque) un PDF A4 2×2 **Recto et verso** symétrique avec repères de coupe extérieurs et calcul d'ordre partagé avec l'écran.
+- **Page dédiée `/apprenants/badges`** :
+  - Sous-menu **Badges** sous **Apprenants** accessible aux rôles `UTILISATEUR`, `DELEGUE` et `ADMIN`.
+  - Filtres (niveau, classe, spécialité, statut du badge, statut élève, recherche) et tri multi-critères partagés synchronisés dans l'URL, sélection globale multi-pages, aperçu isolé et aperçu multi-feuilles A4, avertissement données manquantes/réimpression, marquage ou retrait `aBadge` individuel et en lot avec journalisation dans `Log` (sans aucune donnée médicale).
+- **Anomalies, Tests & Guides** :
+  - Ajout des informations `APPRENANT_SANS_BADGE` et `BADGE_DONNEES_MANQUANTES` dans `/admin/anomalies`.
+  - Ajout des tests unitaires Vitest (`tests/unit/badges.test.ts`), du scénario E2E Playwright (`tests/e2e/badges.spec.ts`) et mise à jour des guides utilisateur et administrateur.
+
 ## [1.0.0] — Livraison complète
 
 ### Branche `picsou` — Mode HTTP direct (sans Caddy)

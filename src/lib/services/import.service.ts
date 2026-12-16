@@ -35,6 +35,7 @@ export interface ApprenantImportValide {
   etablissement: string;
   matriculeScolaire: string | null;
   lieuResidence: string;
+  aBadge: boolean;
   malade: boolean;
   detailsMaladie: string | null;
   tuteur?: {
@@ -212,6 +213,15 @@ export function validerLignesApprenants(
     const etablissement = (valeurs["etablissement"] ?? "").trim();
     const matricule = (valeurs["matricule_scolaire"] ?? "").trim() || null;
     const lieuResidence = (valeurs["lieu_residence"] ?? "").trim();
+    const aBadgeBrut = (
+      valeurs["a_son_badge"] ??
+      valeurs["a_badge"] ??
+      valeurs["a son badge"] ??
+      valeurs["a son badge : oui / non"] ??
+      ""
+    )
+      .trim()
+      .toUpperCase();
     const maladeBrut = (valeurs["malade"] ?? "").trim().toUpperCase();
     const detailsMaladie = (valeurs["details_maladie"] ?? "").trim() || null;
 
@@ -241,6 +251,21 @@ export function validerLignesApprenants(
         message: "Établissement et lieu de résidence requis.",
       });
       continue;
+    }
+
+    let aBadge = false;
+    if (aBadgeBrut) {
+      if (["OUI", "TRUE", "1", "VRAI", "YES"].includes(aBadgeBrut)) {
+        aBadge = true;
+      } else if (["NON", "FALSE", "0", "FAUX", "NO"].includes(aBadgeBrut)) {
+        aBadge = false;
+      } else {
+        erreurs.push({
+          ligne: numeroLigne,
+          message: "La colonne a_son_badge doit valoir OUI ou NON.",
+        });
+        continue;
+      }
     }
 
     const malade = ["OUI", "TRUE", "1", "VRAI"].includes(maladeBrut);
@@ -307,6 +332,7 @@ export function validerLignesApprenants(
       etablissement,
       matriculeScolaire: matricule,
       lieuResidence,
+      aBadge,
       malade,
       detailsMaladie: malade ? detailsMaladie : null,
       tuteur,

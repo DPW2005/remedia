@@ -77,6 +77,7 @@ export default async function ApprenantsPage() {
           tuteurNomComplet: tuteurActif ? `${tuteurActif.nom} ${tuteurActif.prenom}` : null,
           tuteurTelephone: tuteurActif?.telephone ?? null,
           statut: a.statut,
+          aBadge: a.aBadge,
           dateEnregistrementFr: formaterDate(a.dateEnregistrement),
           anneeScolaireId: a.anneeScolaireId,
         };

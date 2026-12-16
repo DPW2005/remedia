@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Cloud, Copy, ExternalLink, Save, Upload } from "lucide-react";
+import { Cloud, Copy, ExternalLink, IdCard, RotateCcw, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { enregistrerParametresAction, televerserLogoAction } from "@/actions/admin";
 import { RemediaLogo } from "@/components/brand/remedia-logo";
@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { BADGE_TEMPLATE } from "@/lib/badges/template";
 import { JOURS_SEMAINE } from "@/lib/constants";
 import type { ParametresClient } from "@/lib/parametres";
 
@@ -51,6 +53,13 @@ export function ParametresWorkspace({
   const [driveFolderName, setDriveFolderName] = useState(init.drive_folder_name);
   const [driveFolderId, setDriveFolderId] = useState(init.drive_folder_id);
   const [driveRedirectUri, setDriveRedirectUri] = useState(init.drive_redirect_uri);
+  const [badgeLargeurMm, setBadgeLargeurMm] = useState(String(init.badge_largeur_mm));
+  const [badgeHauteurMm, setBadgeHauteurMm] = useState(String(init.badge_hauteur_mm));
+  const [badgeEcartMm, setBadgeEcartMm] = useState(String(init.badge_ecart_mm));
+  const [badgeAnneeLibelle, setBadgeAnneeLibelle] = useState(init.badge_annee_libelle);
+  const [badgeSignature, setBadgeSignature] = useState(init.badge_signature);
+  const [badgeContacts, setBadgeContacts] = useState(init.badge_contacts);
+  const [badgeReglementTexte, setBadgeReglementTexte] = useState(init.badge_reglement_texte);
   const [erreur, setErreur] = useState<string | null>(null);
 
   function toggleJour(num: number) {
@@ -90,6 +99,13 @@ export function ParametresWorkspace({
         drive_folder_name: driveFolderName,
         drive_folder_id: driveFolderId,
         drive_redirect_uri: driveRedirectUri,
+        badge_largeur_mm: Number(badgeLargeurMm),
+        badge_hauteur_mm: Number(badgeHauteurMm),
+        badge_ecart_mm: Number(badgeEcartMm),
+        badge_annee_libelle: badgeAnneeLibelle,
+        badge_signature: badgeSignature,
+        badge_contacts: badgeContacts,
+        badge_reglement_texte: badgeReglementTexte,
       });
       if (!res.ok) {
         setErreur(res.erreur ?? "Enregistrement impossible.");
@@ -442,6 +458,120 @@ export function ParametresWorkspace({
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
               </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <IdCard className="h-5 w-5 text-primary" />
+              Badges d&apos;accès (Recto / Verso A4)
+            </CardTitle>
+            <CardDescription>
+              Dimensions (format B7 par défaut : 88 × 125 mm, 4 badges par feuille A4), mentions et
+              règlement intérieur imprimés sur les badges des apprenants.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="p-badge-w">Largeur du badge (mm)</Label>
+                <Input
+                  id="p-badge-w"
+                  type="number"
+                  step="1"
+                  min={60}
+                  max={94}
+                  value={badgeLargeurMm}
+                  onChange={(e) => setBadgeLargeurMm(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-badge-h">Hauteur du badge (mm)</Label>
+                <Input
+                  id="p-badge-h"
+                  type="number"
+                  step="1"
+                  min={85}
+                  max={138}
+                  value={badgeHauteurMm}
+                  onChange={(e) => setBadgeHauteurMm(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-badge-gap">Écart entre badges (mm)</Label>
+                <Input
+                  id="p-badge-gap"
+                  type="number"
+                  step="1"
+                  min={2}
+                  max={24}
+                  value={badgeEcartMm}
+                  onChange={(e) => setBadgeEcartMm(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="p-badge-sig">Libellé de signature (recto)</Label>
+                <Input
+                  id="p-badge-sig"
+                  value={badgeSignature}
+                  onChange={(e) => setBadgeSignature(e.target.value)}
+                  placeholder={BADGE_TEMPLATE.textes.signatureRectoDefaut}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="p-badge-annee">
+                  Mention d&apos;année forcée (optionnel)
+                </Label>
+                <Input
+                  id="p-badge-annee"
+                  value={badgeAnneeLibelle}
+                  onChange={(e) => setBadgeAnneeLibelle(e.target.value)}
+                  placeholder="Laisser vide pour utiliser l'année scolaire courante"
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="p-badge-contacts">Numéros de contact (pied de page)</Label>
+                <Input
+                  id="p-badge-contacts"
+                  value={badgeContacts}
+                  onChange={(e) => setBadgeContacts(e.target.value)}
+                  placeholder={BADGE_TEMPLATE.textes.contactsDefaut}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="p-badge-reglement">
+                  Texte du règlement intérieur (verso)
+                </Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setBadgeReglementTexte(BADGE_TEMPLATE.textes.reglementDefaut)}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restaurer le texte initial
+                </Button>
+              </div>
+              <Textarea
+                id="p-badge-reglement"
+                rows={8}
+                value={badgeReglementTexte}
+                onChange={(e) => setBadgeReglementTexte(e.target.value)}
+                required
+              />
             </div>
           </CardContent>
         </Card>

@@ -14,9 +14,9 @@
 - **Interface** : Tailwind CSS v4 + shadcn/ui + TanStack Table + Recharts (thème vert CRECK, polices `@fontsource/inter` embarquées sans CDN)
 - **Base de données** : PostgreSQL 17/18 + Prisma ORM
 - **Authentification** : Auth.js v5 (identifiant / mot de passe `bcryptjs`, sessions révocables en base, verrouillage anti-bruteforce)
-- **Validation & Exports** : Zod (client & serveur), `exceljs` (Excel), `pdfmake` (PDF)
+- **Validation & Exports** : Zod (client & serveur), `exceljs` (Excel), `pdfmake` (rapports/listes PDF), `pdfkit` + `svg-to-pdfkit` (badges vectoriels A4)
 - **Accès réseau local** : HTTP direct via Docker Compose (port `3000`)
-- **Tests** : Vitest (52 tests unitaires) et Playwright (recette E2E & responsive 360 / 768 / 1280 px)
+- **Tests** : Vitest (tests unitaires) et Playwright (recette E2E & badges, responsive 360 / 768 / 1280 px)
 
 ## Lancement rapide en production (Docker Compose)
 
@@ -68,8 +68,8 @@ npm run build      # Compilation de production (mode standalone)
 
 ## Guides et documentation
 
-- [Guide utilisateur](docs/GUIDE_UTILISATEUR.md) — prise en main quotidienne (cours, apprenants, emploi du temps, appel, notes, exports).
-- [Guide administrateur](docs/GUIDE_ADMINISTRATEUR.md) — utilisateurs, logs, sessions, paramètres, année scolaire, corbeille, anomalies, import, activité, rapports, sauvegardes.
+- [Guide utilisateur](docs/GUIDE_UTILISATEUR.md) — prise en main quotidienne (cours, apprenants, badges d'accès, emploi du temps, appel, notes, exports).
+- [Guide administrateur](docs/GUIDE_ADMINISTRATEUR.md) — utilisateurs, logs, sessions, paramètres (dont modèle de badge), année scolaire, corbeille, anomalies, import, activité, rapports, sauvegardes.
 - [Guide de déploiement](docs/GUIDE_DEPLOIEMENT.md) — installation complète sous Windows + Docker Compose (HTTP port 3000), rclone Drive, Vercel et passation COMTI.
 - [Architecture et reprise](docs/ARCHITECTURE_ET_REPRISE.md) — schéma des composants, modèle de données et évolution du code.
 

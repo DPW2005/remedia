@@ -1,5 +1,6 @@
 import { Role } from "@prisma/client";
 import { z } from "zod";
+import { BADGE_TEMPLATE } from "@/lib/badges/template";
 
 const motDePasseSchema = z
   .string()
@@ -75,4 +76,60 @@ export const parametresGenerauxSchema = z.object({
       message: "L'URI de redirection OAuth doit commencer par http:// ou https://.",
     })
     .default(""),
+  badge_largeur_mm: z.coerce
+    .number()
+    .min(60, "Largeur minimale du badge : 60 mm.")
+    .max(94, "Largeur maximale du badge : 94 mm.")
+    .default(BADGE_TEMPLATE.dimensionsDefaut.largeurMm),
+  badge_hauteur_mm: z.coerce
+    .number()
+    .min(85, "Hauteur minimale du badge : 85 mm.")
+    .max(138, "Hauteur maximale du badge : 138 mm.")
+    .default(BADGE_TEMPLATE.dimensionsDefaut.hauteurMm),
+  badge_ecart_mm: z.coerce
+    .number()
+    .min(2, "Écart minimal entre badges : 2 mm.")
+    .max(24, "Écart maximal entre badges : 24 mm.")
+    .default(BADGE_TEMPLATE.dimensionsDefaut.ecartMm),
+  badge_reglement_texte: z
+    .string()
+    .trim()
+    .min(20, "Le texte du règlement intérieur est requis.")
+    .max(8000, "Le texte du règlement intérieur ne doit pas dépasser 8000 caractères.")
+    .default(BADGE_TEMPLATE.textes.reglementDefaut),
+  badge_contacts: z
+    .string()
+    .trim()
+    .min(5, "Les numéros de contact du badge sont requis.")
+    .max(160, "Les numéros de contact sont trop longs.")
+    .default(BADGE_TEMPLATE.textes.contactsDefaut),
+  badge_signature: z
+    .string()
+    .trim()
+    .min(2, "Le libellé de signature du badge est requis.")
+    .max(80, "Le libellé de signature est trop long.")
+    .default(BADGE_TEMPLATE.textes.signatureRectoDefaut),
+  badge_annee_libelle: z
+    .string()
+    .trim()
+    .max(40, "La mention d'année est trop longue.")
+    .default(""),
+})
+.superRefine((data, ctx) => {
+  const largeurMax = BADGE_TEMPLATE.a4.largeurMm - 2 * BADGE_TEMPLATE.a4.margeMinMm;
+  const hauteurMax = BADGE_TEMPLATE.a4.hauteurMm - 2 * BADGE_TEMPLATE.a4.margeMinMm;
+  if (data.badge_largeur_mm * 2 + data.badge_ecart_mm > largeurMax) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["badge_largeur_mm"],
+      message: `2 × largeur (${data.badge_largeur_mm} mm) + écart (${data.badge_ecart_mm} mm) dépasse ${largeurMax} mm (marge A4 minimale de 10 mm non respectée).`,
+    });
+  }
+  if (data.badge_hauteur_mm * 2 + data.badge_ecart_mm > hauteurMax) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["badge_hauteur_mm"],
+      message: `2 × hauteur (${data.badge_hauteur_mm} mm) + écart (${data.badge_ecart_mm} mm) dépasse ${hauteurMax} mm (marge A4 minimale de 10 mm non respectée).`,
+    });
+  }
 });

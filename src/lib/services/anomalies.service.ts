@@ -13,6 +13,8 @@ export type TypeAnomalie =
   | "ABSENCE_JUSTIFIEE_SANS_MOTIF"
   | "APPRENANT_SANS_TUTEUR"
   | "APPRENANT_SANS_SPECIALITE"
+  | "APPRENANT_SANS_BADGE"
+  | "BADGE_DONNEES_MANQUANTES"
   | "MALADE_SANS_DETAILS"
   | "DOUBLON_APPRENANT"
   | "DEPARTEMENT_SANS_RESPONSABLE"
@@ -25,13 +27,15 @@ export type TypeAnomalie =
   | "EVALUATION_INCOMPLETE"
   | "EVALUATION_SANS_APPRENANT";
 
-export type GraviteAnomalie = "HAUTE" | "MOYENNE";
+export type GraviteAnomalie = "HAUTE" | "MOYENNE" | "INFO";
 
 export const LIBELLES_TYPES_ANOMALIES: Record<TypeAnomalie, string> = {
   SEANCE_SANS_APPEL: "Séances passées sans appel",
   ABSENCE_JUSTIFIEE_SANS_MOTIF: "Absences justifiées sans motif",
   APPRENANT_SANS_TUTEUR: "Apprenants sans tuteur",
   APPRENANT_SANS_SPECIALITE: "Apprenants sans spécialité",
+  APPRENANT_SANS_BADGE: "Apprenants actifs sans badge",
+  BADGE_DONNEES_MANQUANTES: "Données manquantes pour le badge",
   MALADE_SANS_DETAILS: "Malades sans détails médicaux",
   DOUBLON_APPRENANT: "Doublons possibles",
   DEPARTEMENT_SANS_RESPONSABLE: "Départements sans responsable",
@@ -54,10 +58,12 @@ export const GROUPES_TYPES_ANOMALIES: ReadonlyArray<{
     types: ["SEANCE_SANS_APPEL", "ABSENCE_JUSTIFIEE_SANS_MOTIF"],
   },
   {
-    groupe: "Apprenants & Tuteurs",
+    groupe: "Apprenants & Badges",
     types: [
       "APPRENANT_SANS_TUTEUR",
       "APPRENANT_SANS_SPECIALITE",
+      "APPRENANT_SANS_BADGE",
+      "BADGE_DONNEES_MANQUANTES",
       "MALADE_SANS_DETAILS",
       "DOUBLON_APPRENANT",
     ],
@@ -120,6 +126,9 @@ export interface DonneesDetectionAnomalies {
     specialite?: string | null;
     statutActif: boolean;
     tuteurActifPresent: boolean;
+    aBadge?: boolean;
+    etablissement?: string | null;
+    tuteurTelephone?: string | null;
     malade: boolean;
     detailsMaladie: string | null;
   }>;
@@ -251,6 +260,40 @@ export function detecterAnomalies(donnees: DonneesDetectionAnomalies): AnomalieD
         description: `La fiche ${a.id} (${classeLib}) signale une maladie sans aucun détail médical.`,
         lienCorrection: `/apprenants/${a.id}`,
       });
+    }
+
+    if (a.statutActif && a.aBadge === false) {
+      anomalies.push({
+        id: `badge-absent-${a.id}`,
+        type: "APPRENANT_SANS_BADGE",
+        gravite: "INFO",
+        titre: `Élève actif sans badge : ${a.nom} ${a.prenom}`,
+        description: `L'apprenant actif ${a.id} (${classeLib}) n'a pas encore son badge d'accès marqué comme produit.`,
+        lienCorrection: `/apprenants/badges?q=${encodeURIComponent(a.id)}`,
+      });
+    }
+
+    if (a.statutActif && a.aBadge !== undefined) {
+      const manquantsBadge: string[] = [];
+      if (!a.matriculeScolaire || a.matriculeScolaire.trim().length === 0) {
+        manquantsBadge.push("matricule scolaire");
+      }
+      if (!a.tuteurActifPresent || !a.tuteurTelephone || a.tuteurTelephone.trim().length === 0) {
+        manquantsBadge.push("contact parent");
+      }
+      if (!a.etablissement || a.etablissement.trim().length === 0) {
+        manquantsBadge.push("établissement");
+      }
+      if (manquantsBadge.length > 0) {
+        anomalies.push({
+          id: `badge-manquant-${a.id}`,
+          type: "BADGE_DONNEES_MANQUANTES",
+          gravite: "INFO",
+          titre: `Données manquantes pour le badge : ${a.nom} ${a.prenom}`,
+          description: `La fiche ${a.id} (${classeLib}) présente des informations manquantes pour l'impression du badge : ${manquantsBadge.join(", ")}.`,
+          lienCorrection: `/apprenants/${a.id}`,
+        });
+      }
     }
   }
 

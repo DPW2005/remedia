@@ -5,6 +5,7 @@ import path from "node:path";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { enregistrerLog } from "@/lib/audit";
+import { reinitialiserCacheLogoBadge } from "@/lib/badges/logo";
 import { exigerPermissionServeur } from "@/lib/auth-server";
 import { getParametres, serialiserParametre } from "@/lib/parametres";
 import { prisma } from "@/lib/prisma";
@@ -327,6 +328,7 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
     revalidatePath("/", "layout");
     revalidatePath("/admin/parametres");
     revalidatePath("/admin/sauvegardes");
+    revalidatePath("/apprenants/badges");
     return { ok: true, message: "Paramètres enregistrés." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -359,6 +361,7 @@ export async function televerserLogoAction(formData: FormData): Promise<Resultat
     const chemin = path.join(process.cwd(), "public", "logo.png");
     fs.mkdirSync(path.dirname(chemin), { recursive: true });
     fs.writeFileSync(chemin, buffer);
+    reinitialiserCacheLogoBadge();
 
     await enregistrerLog({
       utilisateurId: admin.id,

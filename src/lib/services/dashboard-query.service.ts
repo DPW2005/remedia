@@ -36,6 +36,17 @@ export interface DashboardData {
     suspendus: number;
     exclus: number;
   };
+  badges: {
+    totalAvecBadge: number;
+    actifsAvecBadge: number;
+    actifsSansBadge: number;
+    tauxProductionActifs: number;
+    parClasse: Array<{
+      classe: ClasseSocleNom;
+      actifsAvecBadge: number;
+      actifsSansBadge: number;
+    }>;
+  };
   effectifsParClasse: Array<{
     classe: ClasseSocleNom;
     actifs: number;
@@ -139,6 +150,7 @@ export async function chargerDonneesDashboard(params: {
           classe: true,
           specialite: true,
           statut: true,
+          aBadge: true,
           dateEnregistrement: true,
           updatedAt: true,
         },
@@ -193,13 +205,29 @@ export async function chargerDonneesDashboard(params: {
   let exclus = 0;
   let garcons = 0;
   let filles = 0;
+  let totalAvecBadge = 0;
+  let actifsAvecBadge = 0;
 
   const parClasseSocle = new Map<
     ClasseSocleNom,
-    { actifs: number; suspendus: number; exclus: number; total: number }
+    {
+      actifs: number;
+      suspendus: number;
+      exclus: number;
+      total: number;
+      actifsAvecBadge: number;
+      actifsSansBadge: number;
+    }
   >();
   for (const cl of CLASSES_SOCLES) {
-    parClasseSocle.set(cl, { actifs: 0, suspendus: 0, exclus: 0, total: 0 });
+    parClasseSocle.set(cl, {
+      actifs: 0,
+      suspendus: 0,
+      exclus: 0,
+      total: 0,
+      actifsAvecBadge: 0,
+      actifsSansBadge: 0,
+    });
   }
 
   const parCoupleMap = new Map<
@@ -216,8 +244,11 @@ export async function chargerDonneesDashboard(params: {
   const etabMap = new Map<string, number>();
 
   for (const a of apprenants) {
-    if (a.statut === StatutApprenant.ACTIF) actifs += 1;
-    else if (a.statut === StatutApprenant.SUSPENDU) suspendus += 1;
+    if (a.aBadge) totalAvecBadge += 1;
+    if (a.statut === StatutApprenant.ACTIF) {
+      actifs += 1;
+      if (a.aBadge) actifsAvecBadge += 1;
+    } else if (a.statut === StatutApprenant.SUSPENDU) suspendus += 1;
     else exclus += 1;
 
     if (a.sexe === Sexe.M) garcons += 1;
@@ -227,8 +258,11 @@ export async function chargerDonneesDashboard(params: {
     const statClasse = parClasseSocle.get(norm.classe);
     if (statClasse) {
       statClasse.total += 1;
-      if (a.statut === StatutApprenant.ACTIF) statClasse.actifs += 1;
-      else if (a.statut === StatutApprenant.SUSPENDU) statClasse.suspendus += 1;
+      if (a.statut === StatutApprenant.ACTIF) {
+        statClasse.actifs += 1;
+        if (a.aBadge) statClasse.actifsAvecBadge += 1;
+        else statClasse.actifsSansBadge += 1;
+      } else if (a.statut === StatutApprenant.SUSPENDU) statClasse.suspendus += 1;
       else statClasse.exclus += 1;
     }
 
@@ -479,6 +513,21 @@ export async function chargerDonneesDashboard(params: {
       actifs,
       suspendus,
       exclus,
+    },
+    badges: {
+      totalAvecBadge,
+      actifsAvecBadge,
+      actifsSansBadge: Math.max(0, actifs - actifsAvecBadge),
+      tauxProductionActifs:
+        actifs === 0 ? 0 : Math.round((actifsAvecBadge / actifs) * 1000) / 10,
+      parClasse: CLASSES_SOCLES.map((cl) => {
+        const s = parClasseSocle.get(cl)!;
+        return {
+          classe: cl,
+          actifsAvecBadge: s.actifsAvecBadge,
+          actifsSansBadge: s.actifsSansBadge,
+        };
+      }),
     },
     effectifsParClasse,
     effectifsParClasseSpecialite,

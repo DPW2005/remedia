@@ -45,6 +45,8 @@ export interface EffectifClasseSpecialiteActivite {
   suspendus: number;
   exclus: number;
   total: number;
+  badgesProduits: number;
+  badgesManquants: number;
 }
 
 export interface SyntheseModelesActivite {
@@ -53,6 +55,12 @@ export interface SyntheseModelesActivite {
     actifs: number;
     suspendus: number;
     exclus: number;
+    badges: {
+      totalAvecBadge: number;
+      actifsAvecBadge: number;
+      actifsSansBadge: number;
+      tauxActifs: number;
+    };
     parClasseSpecialite: EffectifClasseSpecialiteActivite[];
   };
   pedagogie: {
@@ -136,6 +144,7 @@ export function agregerActiviteModeles(params: {
     classe: ClasseNom;
     specialite?: string | null;
     statut: "ACTIF" | "SUSPENDU" | "EXCLU";
+    aBadge?: boolean;
   }>;
   matieres: Array<{
     classe: ClasseNom;
@@ -157,11 +166,16 @@ export function agregerActiviteModeles(params: {
   let actifs = 0;
   let suspendus = 0;
   let exclus = 0;
+  let totalAvecBadge = 0;
+  let actifsAvecBadge = 0;
   const parCle = new Map<string, EffectifClasseSpecialiteActivite>();
   const apprenantsActifs: Array<{ id: string; classe: ClasseSocleNom; specialite: string | null }> =
     [];
 
   for (const a of params.apprenants) {
+    const aSonBadge = Boolean(a.aBadge);
+    if (aSonBadge) totalAvecBadge += 1;
+
     const norm = extraireClasseEtSpecialite(a.classe, a.specialite);
     const cle = `${norm.classe}::${(norm.specialite ?? "").toUpperCase()}`;
     const entree = parCle.get(cle) ?? {
@@ -173,12 +187,20 @@ export function agregerActiviteModeles(params: {
       suspendus: 0,
       exclus: 0,
       total: 0,
+      badgesProduits: 0,
+      badgesManquants: 0,
     };
 
     entree.total += 1;
     if (a.statut === "ACTIF") {
       actifs += 1;
       entree.actifs += 1;
+      if (aSonBadge) {
+        actifsAvecBadge += 1;
+        entree.badgesProduits += 1;
+      } else {
+        entree.badgesManquants += 1;
+      }
       apprenantsActifs.push({ id: a.id, classe: norm.classe, specialite: norm.specialite });
     } else if (a.statut === "SUSPENDU") {
       suspendus += 1;
@@ -250,6 +272,12 @@ export function agregerActiviteModeles(params: {
       actifs,
       suspendus,
       exclus,
+      badges: {
+        totalAvecBadge,
+        actifsAvecBadge,
+        actifsSansBadge: Math.max(0, actifs - actifsAvecBadge),
+        tauxActifs: actifs === 0 ? 0 : Math.round((actifsAvecBadge / actifs) * 1000) / 10,
+      },
       parClasseSpecialite,
     },
     pedagogie: {
@@ -333,7 +361,7 @@ export async function chargerStatistiquesActivite(params: {
     anneeId
       ? prisma.apprenant.findMany({
           where: { ...NON_SUPPRIME, anneeScolaireId: anneeId },
-          select: { id: true, classe: true, specialite: true, statut: true },
+          select: { id: true, classe: true, specialite: true, statut: true, aBadge: true },
         })
       : Promise.resolve([]),
     anneeId
@@ -406,6 +434,7 @@ export async function chargerStatistiquesActivite(params: {
       id: a.id,
       classe: classeVersLibelle(a.classe),
       specialite: a.specialite,
+      aBadge: a.aBadge,
       statut:
         a.statut === StatutApprenant.ACTIF
           ? "ACTIF"

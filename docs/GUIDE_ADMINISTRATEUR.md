@@ -24,9 +24,12 @@
 - Cliquez sur **Révoquer** pour déconnecter immédiatement un appareil (effet à sa prochaine requête).
 - Débloquez manuellement les comptes verrouillés après trop d'échecs de connexion et consultez les tentatives échouées récentes.
 
-## 4. Paramètres généraux (`/admin/parametres`)
+## 4. Paramètres généraux & réglages des badges (`/admin/parametres`)
 
-- Définissez le **seuil d'admission** aux examens (10/20 par défaut), les **jours de cours**, les **classes actives**, le nom de la commission, les durées de conservation (logs et corbeille), les seuils de verrouillage et le **logo** (`/public/logo.png`).
+- Définissez le **seuil d'admission** aux examens (10/20 par défaut), les **jours de cours**, le nom de la commission, les durées de conservation (logs et corbeille), le délai d'inactivité des sessions, les paramètres Google Drive, les seuils de verrouillage et le **logo** (`/public/logo.png`).
+- **Badges d'accès (Recto / Verso A4, réservé ADMIN)** :
+  - **Dimensions du badge** (défaut format B7 : `88 × 125 mm`) et **écart entre badges** (`12 mm` par défaut). Remedia vérifie automatiquement qu'une marge minimale de **10 mm** reste autour de la grille 2×2 sur A4 portrait (`210 × 297 mm`).
+  - **Libellé de signature** (défaut : `Le Responsable CCRN`), **mention d'année forcée** (vide = année scolaire en cours), **numéros de contact** du pied de page et **texte du règlement intérieur (verso)** avec bouton de restauration du texte initial.
 
 ## 5. Année scolaire & passage de fin d'année (`/admin/annee-scolaire`)
 
@@ -42,8 +45,8 @@
 
 ## 7. Anomalies (`/admin/anomalies`)
 
-- Détection automatique filtrable des incohérences : séances passées sans appel, apprenants sans tuteur, doublons possibles, évaluations incomplètes, enseignants ou cours sans créneau, classes actives sans cours, apprenants malades sans détails.
-- Chaque ligne propose un lien **Corriger** vers la fiche concernée.
+- Détection automatique filtrable des incohérences : séances passées sans appel, absences justifiées sans motif, apprenants sans tuteur ou sans spécialité, **apprenants actifs sans badge** et **données manquantes pour le badge** (informations), doublons possibles, évaluations incomplètes ou sans apprenant, enseignants/matières/cours sans créneau, conflits d'horaires, classes actives sans cours, apprenants malades sans détails.
+- Chaque ligne propose un lien **Corriger** vers la fiche ou la page concernée.
 
 ## 8. Import en masse Excel (`/admin/import`)
 

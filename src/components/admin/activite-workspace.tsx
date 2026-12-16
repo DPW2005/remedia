@@ -95,7 +95,34 @@ export function ActiviteWorkspace({
         </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Badges d&apos;accès</CardTitle>
+            <CardDescription>
+              {synthese.apprenants.badges.actifsAvecBadge} / {synthese.apprenants.actifs} actif(s) (
+              {synthese.apprenants.badges.tauxActifs} %)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Produits (actifs)</span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                {synthese.apprenants.badges.actifsAvecBadge}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Sans badge (actifs)</span>
+              <span className="font-medium text-amber-700 dark:text-amber-300">
+                {synthese.apprenants.badges.actifsSansBadge}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Total produits (tous statuts)</span>
+              <span className="font-medium">{synthese.apprenants.badges.totalAvecBadge}</span>
+            </div>
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Matières &amp; Créneaux</CardTitle>
@@ -190,6 +217,8 @@ export function ActiviteWorkspace({
                 <TableHead>Classe</TableHead>
                 <TableHead>Spécialité</TableHead>
                 <TableHead className="text-right">Actifs</TableHead>
+                <TableHead className="text-right">Badges produits</TableHead>
+                <TableHead className="text-right">Sans badge</TableHead>
                 <TableHead className="text-right">Suspendus</TableHead>
                 <TableHead className="text-right">Exclus</TableHead>
                 <TableHead className="text-right">Total</TableHead>
@@ -198,7 +227,7 @@ export function ActiviteWorkspace({
             <TableBody>
               {synthese.apprenants.parClasseSpecialite.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-16 text-center text-muted-foreground">
+                  <TableCell colSpan={8} className="h-16 text-center text-muted-foreground">
                     Aucun apprenant enregistré pour l&apos;année en cours.
                   </TableCell>
                 </TableRow>
@@ -215,6 +244,12 @@ export function ActiviteWorkspace({
                     </TableCell>
                     <TableCell className="text-right font-semibold text-emerald-700 dark:text-emerald-400">
                       {ligne.actifs}
+                    </TableCell>
+                    <TableCell className="text-right text-emerald-700 dark:text-emerald-400">
+                      {ligne.badgesProduits}
+                    </TableCell>
+                    <TableCell className="text-right text-amber-700 dark:text-amber-300">
+                      {ligne.badgesManquants}
                     </TableCell>
                     <TableCell className="text-right">{ligne.suspendus}</TableCell>
                     <TableCell className="text-right">{ligne.exclus}</TableCell>

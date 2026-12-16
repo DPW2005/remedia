@@ -240,6 +240,7 @@ export async function executerImportExcelAction(
               etablissement: a.etablissement,
               matriculeScolaire: a.matriculeScolaire,
               lieuResidence: a.lieuResidence,
+              aBadge: a.aBadge,
               malade: a.malade,
               detailsMaladie: a.detailsMaladie,
               tuteurId,

@@ -54,7 +54,7 @@ export async function chargerAnomaliesAnnee(
     }),
     prisma.apprenant.findMany({
       where: { ...NON_SUPPRIME, anneeScolaireId },
-      include: { tuteur: { select: { deletedAt: true } } },
+      include: { tuteur: { select: { deletedAt: true, telephone: true } } },
     }),
     prisma.enseignant.findMany({
       where: NON_SUPPRIME,
@@ -151,6 +151,9 @@ export async function chargerAnomaliesAnnee(
       specialite: a.specialite,
       statutActif: a.statut === StatutApprenant.ACTIF,
       tuteurActifPresent: Boolean(a.tuteurId && a.tuteur && !a.tuteur.deletedAt),
+      aBadge: a.aBadge,
+      etablissement: a.etablissement,
+      tuteurTelephone: a.tuteur && !a.tuteur.deletedAt ? a.tuteur.telephone : null,
       malade: a.malade,
       detailsMaladie: a.detailsMaladie,
     })),

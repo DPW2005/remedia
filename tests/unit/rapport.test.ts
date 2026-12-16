@@ -20,6 +20,7 @@ describe("rapports périodiques par classe et spécialité", () => {
           classe: "3ème",
           specialite: "ALL",
           statut: StatutApprenant.ACTIF,
+          aBadge: true,
           dateEnregistrementMs: Date.UTC(2026, 9, 5),
         },
         {
@@ -83,9 +84,15 @@ describe("rapports périodiques par classe et spécialité", () => {
       ],
     });
 
-    expect(base.presencesParClasse.map((c) => [c.classe, c.specialite, c.presents, c.absents])).toEqual([
-      ["3ème", "ALL", 1, 0],
-      ["PA4", "SES", 0, 1],
+    expect(base.badges).toEqual({
+      totalAvecBadge: 1,
+      actifsAvecBadge: 1,
+      actifsSansBadge: 1,
+      tauxActifs: 50,
+    });
+    expect(base.presencesParClasse.map((c) => [c.classe, c.specialite, c.presents, c.absents, c.badgesProduits])).toEqual([
+      ["3ème", "ALL", 1, 0, 1],
+      ["PA4", "SES", 0, 1, 0],
     ]);
 
     const resEx = base.examens[0]!.resultatsParClasse;
@@ -126,6 +133,7 @@ describe("rapports périodiques par classe et spécialité", () => {
           classe: "3ème",
           specialite: "ALL",
           statut: StatutApprenant.ACTIF,
+          aBadge: true,
           dateEnregistrementMs: Date.UTC(2026, 9, 5),
         },
         {

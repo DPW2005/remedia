@@ -7,7 +7,7 @@ import {
   construireLignesClasseSpecialiteEdt,
 } from "@/lib/services/emploi-du-temps.service";
 import { genererClasseurExcel } from "@/lib/services/exports/excel-export.service";
-import { genererTableauPdf } from "@/lib/services/exports/pdf-export.service";
+import { genererEmploiDuTempsPdf } from "@/lib/services/exports/pdf-export.service";
 
 export async function GET(req: NextRequest) {
   try {
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
     filtreSpecialite,
   });
 
-  const { jours, entetes, lignesFormatees } = construireGrilleExportEdt({
+  const { jours, lignesFormatees } = construireGrilleExportEdt({
     creneaux: creneauxFiltres,
     lignes,
   });
@@ -86,13 +86,20 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const pdf = await genererTableauPdf({
-    titre,
+  const filtresActifs: string[] = [];
+  if (filtreClasse !== "TOUTES") filtresActifs.push(`Classe : ${filtreClasse}`);
+  if (filtreSpecialite !== "TOUTES") filtresActifs.push(`Spécialité : ${filtreSpecialite}`);
+  if (filtreEns !== "TOUS") filtresActifs.push("Filtré par enseignant");
+  if (filtreDept !== "TOUS") filtresActifs.push("Filtré par département");
+
+  const pdf = await genererEmploiDuTempsPdf({
+    anneeLibelle: annee.libelle,
     sousTitre,
-    orientation: "landscape",
-    entetes,
-    largeurs: [42, 62, ...jours.map(() => "*")],
-    lignes: lignesFormatees.map((r) => [r.classe, r.specialite, ...r.cellules]),
+    filtresResume:
+      filtresActifs.length > 0 ? `Filtres appliqués : ${filtresActifs.join(" · ")}` : undefined,
+    jours,
+    lignes,
+    creneaux: creneauxFiltres,
   });
 
   return new NextResponse(new Uint8Array(pdf), {

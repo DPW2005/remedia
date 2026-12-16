@@ -4,6 +4,11 @@ import PdfPrinter from "pdfmake";
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { APP_IDENTITY } from "@/lib/constants";
 import { formaterDateHeure } from "@/lib/dates";
+import {
+  getCreneauxCelluleEdt,
+  type CreneauEdtDto,
+  type LigneClasseSpecialiteEdt,
+} from "@/lib/services/emploi-du-temps.service";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const vfs = require("pdfmake/build/vfs_fonts") as Record<string, string>;
@@ -29,7 +34,9 @@ function lireLogoBase64(): string | null {
     const chemin = path.join(process.cwd(), "public", "logo.png");
     if (!fs.existsSync(chemin)) return null;
     const buf = fs.readFileSync(chemin);
-    return `data:image/png;base64,${buf.toString("base64")}`;
+    const estJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    const mime = estJpeg ? "image/jpeg" : "image/png";
+    return `data:${mime};base64,${buf.toString("base64")}`;
   } catch {
     return null;
   }
@@ -203,6 +210,256 @@ export async function genererTableauPdf(params: {
             } satisfies Content,
           ]
         : []),
+    ],
+  };
+
+  return new Promise<Buffer>((resolve, reject) => {
+    const pdfDoc = printer.createPdfKitDocument(docDef);
+    const chunks: Buffer[] = [];
+    pdfDoc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    pdfDoc.on("end", () => resolve(Buffer.concat(chunks)));
+    pdfDoc.on("error", (err: Error) => reject(err));
+    pdfDoc.end();
+  });
+}
+
+/**
+ * Génère un PDF A4 paysage soigné pour l'emploi du temps hebdomadaire (créneaux structurés par bloc).
+ */
+export async function genererEmploiDuTempsPdf(params: {
+  anneeLibelle: string;
+  sousTitre: string;
+  filtresResume?: string;
+  jours: Array<{ numero: number; libelle: string }>;
+  lignes: LigneClasseSpecialiteEdt[];
+  creneaux: CreneauEdtDto[];
+}): Promise<Buffer> {
+  const printer = creerPrinter();
+  const logo = lireLogoBase64();
+  const dateGeneration = formaterDateHeure(new Date());
+
+  const headerContent: Content = {
+    columns: [
+      ...(logo ? [{ image: logo, width: 38, margin: [0, 0, 12, 0] as [number, number, number, number] }] : []),
+      {
+        width: "*",
+        stack: [
+          {
+            text: `${APP_IDENTITY.nom} — Emploi du temps hebdomadaire (${params.anneeLibelle})`,
+            fontSize: 14,
+            bold: true,
+            color: VERT_CRECK,
+          },
+          {
+            text: params.sousTitre,
+            fontSize: 9,
+            color: "#4c6356",
+            margin: [0, 2, 0, 0],
+          },
+          ...(params.filtresResume
+            ? [
+                {
+                  text: params.filtresResume,
+                  fontSize: 8,
+                  italics: true,
+                  color: "#0f766e",
+                  margin: [0, 2, 0, 0] as [number, number, number, number],
+                },
+              ]
+            : []),
+        ],
+      },
+      {
+        width: "auto",
+        alignment: "right",
+        stack: [
+          { text: "CCRN · CRECK", fontSize: 9, bold: true, color: VERT_CRECK },
+          { text: "Planning hebdomadaire fixe", fontSize: 7.5, color: "#64748b" },
+        ],
+      },
+    ],
+    margin: [0, 0, 0, 8],
+  };
+
+  const corps: TableCell[][] = [
+    [
+      { text: "Classe", style: "th", alignment: "center" },
+      { text: "Spécialité", style: "th", alignment: "left" },
+      ...params.jours.map(
+        (j): TableCell => ({
+          text: j.libelle.toUpperCase(),
+          style: "th",
+          alignment: "center",
+        }),
+      ),
+    ],
+    ...params.lignes.map((ligne, idx): TableCell[] => {
+      const fondLigne = idx % 2 === 1 ? "#f4f8f5" : "#ffffff";
+      return [
+        {
+          text: ligne.classe,
+          bold: true,
+          fontSize: 9,
+          color: VERT_CRECK,
+          fillColor: fondLigne,
+          alignment: "center",
+          margin: [4, 6, 4, 6],
+        },
+        {
+          text: ligne.specialite ?? "Tronc commun",
+          bold: ligne.specialite !== null,
+          italics: ligne.specialite === null,
+          fontSize: 8,
+          color: ligne.specialite === null ? "#64748b" : "#0f172a",
+          fillColor: fondLigne,
+          margin: [5, 6, 5, 6],
+        },
+        ...params.jours.map((j): TableCell => {
+          const items = getCreneauxCelluleEdt(params.creneaux, ligne, j.numero);
+          if (items.length === 0) {
+            return {
+              text: "—",
+              alignment: "center",
+              color: "#94a3b8",
+              fontSize: 8.5,
+              fillColor: fondLigne,
+              margin: [4, 6, 4, 6],
+            };
+          }
+
+          const blocs: Content[] = items.map((c, itemIdx) => {
+            const estTc = c.specialite === null && ligne.specialite !== null;
+            return {
+              stack: [
+                {
+                  text: [
+                    {
+                      text: `${c.heureDebut}–${c.heureFin}`,
+                      bold: true,
+                      fontSize: 7.5,
+                      color: "#047857",
+                    },
+                    ...(estTc
+                      ? [
+                          {
+                            text: "  [TC]",
+                            bold: true,
+                            fontSize: 6.8,
+                            color: "#0f766e",
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+                {
+                  text: c.matiereNom,
+                  bold: true,
+                  fontSize: 8,
+                  color: "#0f172a",
+                  margin: [0, 1, 0, 0],
+                },
+                {
+                  text: `${c.enseignantNom}${c.salle ? ` · ${c.salle}` : ""}`,
+                  fontSize: 6.8,
+                  color: "#475569",
+                  margin: [0, 0.5, 0, 0],
+                },
+              ],
+              margin: [
+                0,
+                itemIdx === 0 ? 0 : 4,
+                0,
+                itemIdx === items.length - 1 ? 0 : 3,
+              ] as [number, number, number, number],
+            };
+          });
+
+          return {
+            stack: blocs,
+            fillColor: fondLigne,
+            margin: [5, 5, 5, 5],
+          };
+        }),
+      ];
+    }),
+  ];
+
+  const docDef: TDocumentDefinitions = {
+    pageSize: "A4",
+    pageOrientation: "landscape",
+    pageMargins: [22, 24, 22, 30],
+    defaultStyle: {
+      font: "Roboto",
+      fontSize: 8,
+      color: "#0f1f17",
+    },
+    styles: {
+      th: {
+        bold: true,
+        fontSize: 8,
+        color: "#ffffff",
+        fillColor: VERT_CRECK,
+        margin: [4, 6, 4, 6],
+      },
+    },
+    footer: (currentPage: number, pageCount: number) => ({
+      columns: [
+        {
+          text: `${APP_IDENTITY.nom} · ${APP_IDENTITY.signature} · Généré le ${dateGeneration}`,
+          fontSize: 7.5,
+          color: "#4c6356",
+          margin: [22, 0, 0, 0],
+        },
+        {
+          text: `Page ${currentPage} / ${pageCount}`,
+          alignment: "right",
+          fontSize: 7.5,
+          color: "#4c6356",
+          margin: [0, 0, 22, 0],
+        },
+      ],
+    }),
+    content: [
+      headerContent,
+      {
+        canvas: [
+          { type: "line", x1: 0, y1: 0, x2: 798, y2: 0, lineWidth: 1.8, lineColor: VERT_CRECK },
+        ],
+        margin: [0, 0, 0, 9],
+      },
+      {
+        table: {
+          headerRows: 1,
+          dontBreakRows: true,
+          widths: [38, 60, ...params.jours.map(() => "*")],
+          body: corps,
+        },
+        layout: {
+          hLineColor: (i) => (i === 0 || i === 1 ? VERT_CRECK : "#cbd5e1"),
+          vLineColor: () => "#d1ddd5",
+          hLineWidth: (i) => (i === 0 || i === 1 ? 1.1 : 0.6),
+          vLineWidth: () => 0.5,
+        },
+      },
+      {
+        margin: [0, 9, 0, 0],
+        table: {
+          widths: ["*"],
+          body: [
+            [
+              {
+                text: `[TC] = Cours de tronc commun partagé   ·   ${params.lignes.length} classe(s) / spécialité(s) affichée(s)   ·   Horaires fixes (Lun/Mar/Jeu/Ven 16h–18h) & variables (Mer/Sam/Dim)`,
+                fontSize: 7.8,
+                bold: true,
+                color: VERT_CRECK,
+                fillColor: VERT_CLAIR,
+                margin: [7, 5, 7, 5],
+              },
+            ],
+          ],
+        },
+        layout: "noBorders",
+      },
     ],
   };
 

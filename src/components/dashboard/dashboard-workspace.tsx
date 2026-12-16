@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { IdCard, RefreshCw } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -197,6 +197,38 @@ export function DashboardWorkspace({
           </CardContent>
         </Card>
       </div>
+
+      {/* Suivi des badges d'accès */}
+      <Card>
+        <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <IdCard className="h-4 w-4 text-primary" />
+              Badges d&apos;accès (apprenants actifs)
+            </CardTitle>
+            <CardDescription>
+              {data.badges.actifsAvecBadge} produit(s) sur {data.effectifs.actifs} actif(s) (
+              {data.badges.tauxProductionActifs} %) · {data.badges.actifsSansBadge} restant(s) à
+              produire
+            </CardDescription>
+          </div>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/apprenants/badges">Gérer &amp; imprimer les badges</Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2 text-xs">
+          <Badge variant="success">Produits (actifs) : {data.badges.actifsAvecBadge}</Badge>
+          <Badge variant={data.badges.actifsSansBadge > 0 ? "warning" : "secondary"}>
+            Sans badge (actifs) : {data.badges.actifsSansBadge}
+          </Badge>
+          <span className="mx-1 hidden text-muted-foreground sm:inline">|</span>
+          {data.badges.parClasse.map((c) => (
+            <Badge key={c.classe} variant="outline">
+              {c.classe} : {c.actifsAvecBadge}/{c.actifsAvecBadge + c.actifsSansBadge}
+            </Badge>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Courbe évolution effectif + Histogramme inscriptions */}
       <div className="grid gap-4 lg:grid-cols-2">

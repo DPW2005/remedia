@@ -126,6 +126,9 @@ export default async function FicheApprenantPage({
           >
             {apprenant.statut}
           </Badge>
+          <Badge variant={apprenant.aBadge ? "success" : "outline"}>
+            {apprenant.aBadge ? "Badge produit" : "Sans badge"}
+          </Badge>
         </div>
       </div>
 

@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["pdfmake"],
+  serverExternalPackages: ["pdfmake", "pdfkit", "svg-to-pdfkit"],
   images: {
     unoptimized: true,
   },

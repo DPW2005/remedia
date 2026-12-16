@@ -255,7 +255,7 @@ export function RapportsWorkspace({
       </Card>
 
       {/* Aperçu du bilan */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Effectifs</CardDescription>
@@ -265,6 +265,17 @@ export function RapportsWorkspace({
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             Inscriptions sur la période : {rapport.effectifs.inscriptionsPeriode}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Badges d&apos;accès (actifs)</CardDescription>
+            <CardTitle>
+              {rapport.badges.actifsAvecBadge} / {rapport.effectifs.actifs} ({rapport.badges.tauxActifs} %)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">
+            Sans badge : {rapport.badges.actifsSansBadge} · Total produits : {rapport.badges.totalAvecBadge}
           </CardContent>
         </Card>
         <Card>
@@ -345,6 +356,7 @@ export function RapportsWorkspace({
                 <TableHead>Classe</TableHead>
                 <TableHead>Spécialité</TableHead>
                 <TableHead>Effectif actif</TableHead>
+                <TableHead>Badges (Prod. / Sans)</TableHead>
                 <TableHead>Pointages</TableHead>
                 <TableHead>Présents</TableHead>
                 <TableHead>Absents</TableHead>
@@ -354,7 +366,7 @@ export function RapportsWorkspace({
             <TableBody>
               {presencesFiltrees.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-16 text-center text-muted-foreground">
+                  <TableCell colSpan={8} className="h-16 text-center text-muted-foreground">
                     Aucune donnée de présence pour cette sélection.
                   </TableCell>
                 </TableRow>
@@ -370,6 +382,15 @@ export function RapportsWorkspace({
                       )}
                     </TableCell>
                     <TableCell>{c.effectifActif}</TableCell>
+                    <TableCell className="text-xs">
+                      <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                        {c.badgesProduits}
+                      </span>{" "}
+                      /{" "}
+                      <span className="text-amber-700 dark:text-amber-300">
+                        {c.badgesManquants}
+                      </span>
+                    </TableCell>
                     <TableCell>{c.totalPointages}</TableCell>
                     <TableCell>{c.presents}</TableCell>
                     <TableCell>{c.absents}</TableCell>
@@ -514,7 +535,7 @@ export function RapportsWorkspace({
               <p className="text-xs font-bold uppercase tracking-wide text-primary">
                 1. Synthèse générale
               </p>
-              <div className="grid gap-2 text-xs sm:grid-cols-3">
+              <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-md border bg-muted/30 p-2.5">
                   <p className="font-semibold">Effectif total : {rapport.effectifs.total}</p>
                   <p className="text-muted-foreground">
@@ -523,6 +544,17 @@ export function RapportsWorkspace({
                   </p>
                   <p className="text-muted-foreground">
                     Inscriptions période : {rapport.effectifs.inscriptionsPeriode}
+                  </p>
+                </div>
+                <div className="rounded-md border bg-muted/30 p-2.5">
+                  <p className="font-semibold">
+                    Badges (actifs) : {rapport.badges.actifsAvecBadge} / {rapport.effectifs.actifs}
+                  </p>
+                  <p className="text-muted-foreground">
+                    Couverture : {rapport.badges.tauxActifs} %
+                  </p>
+                  <p className="text-muted-foreground">
+                    Sans badge : {rapport.badges.actifsSansBadge}
                   </p>
                 </div>
                 <div className="rounded-md border bg-muted/30 p-2.5">
@@ -568,6 +600,9 @@ export function RapportsWorkspace({
                         Effectif actif
                       </th>
                       <th className="border border-emerald-900/40 px-2.5 py-1.5 text-left">
+                        Badges
+                      </th>
+                      <th className="border border-emerald-900/40 px-2.5 py-1.5 text-left">
                         Pointages
                       </th>
                       <th className="border border-emerald-900/40 px-2.5 py-1.5 text-left">
@@ -594,6 +629,9 @@ export function RapportsWorkspace({
                           {c.specialite ?? "—"}
                         </td>
                         <td className="border border-border px-2.5 py-1.5">{c.effectifActif}</td>
+                        <td className="border border-border px-2.5 py-1.5">
+                          {c.badgesProduits}/{c.effectifActif}
+                        </td>
                         <td className="border border-border px-2.5 py-1.5">{c.totalPointages}</td>
                         <td className="border border-border px-2.5 py-1.5">{c.presents}</td>
                         <td className="border border-border px-2.5 py-1.5">{c.absents}</td>

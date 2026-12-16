@@ -50,6 +50,9 @@ describe("détection automatique des anomalies", () => {
           classe: "3ème",
           statutActif: true,
           tuteurActifPresent: true,
+          aBadge: false,
+          etablissement: "",
+          tuteurTelephone: null,
           malade: false,
           detailsMaladie: null,
         },
@@ -62,6 +65,9 @@ describe("détection automatique des anomalies", () => {
           classe: "TA4ALL",
           statutActif: true,
           tuteurActifPresent: true,
+          aBadge: false,
+          etablissement: "",
+          tuteurTelephone: null,
           malade: false,
           detailsMaladie: null,
         },
@@ -127,6 +133,9 @@ describe("détection automatique des anomalies", () => {
           specialite: null,
           statutActif: true,
           tuteurActifPresent: true,
+          aBadge: false,
+          etablissement: "",
+          tuteurTelephone: null,
           malade: false,
           detailsMaladie: null,
         },
@@ -140,6 +149,9 @@ describe("détection automatique des anomalies", () => {
           specialite: "SES",
           statutActif: true,
           tuteurActifPresent: true,
+          aBadge: false,
+          etablissement: "",
+          tuteurTelephone: null,
           malade: false,
           detailsMaladie: null,
         },
@@ -214,6 +226,8 @@ describe("détection automatique des anomalies", () => {
     expect(types.has("CONFLIT_CRENEAU")).toBe(true);
     expect(types.has("EXAMEN_SANS_EVALUATION")).toBe(true);
     expect(types.has("EVALUATION_SANS_APPRENANT")).toBe(true);
+    expect(types.has("APPRENANT_SANS_BADGE")).toBe(true);
+    expect(types.has("BADGE_DONNEES_MANQUANTES")).toBe(true);
     // PA4 SES n'a ni cours PA4 tronc commun ni cours PA4 SES (seul PA4 ALL existe)
     expect(anomalies.some((a) => a.type === "CLASSE_SANS_COURS" && a.titre.includes("PA4 SES"))).toBe(
       true,

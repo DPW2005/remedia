@@ -61,6 +61,7 @@ export const apprenantFormSchema = z
       .transform((v) => (v && v.length > 0 ? v : null)),
     lieuResidence: z.string().trim().min(2, "Le lieu de résidence est requis.").max(120),
     statut: z.nativeEnum(StatutApprenant).default(StatutApprenant.ACTIF),
+    aBadge: z.boolean().default(false),
     anneeScolaireId: z.string().trim().min(1, "L'année scolaire est requise."),
     motifChangement: z
       .string()

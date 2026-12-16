@@ -339,6 +339,7 @@ model Apprenant {
   lieuResidence      String
   tuteurId           String?
   statut             StatutApprenant @default(ACTIF)
+  aBadge             Boolean         @default(false)
   dateEnregistrement DateTime        @default(now())
   anneeScolaireId    String
   deletedAt          DateTime?
@@ -354,6 +355,7 @@ model Apprenant {
   notes         Note[]
 
   @@index([anneeScolaireId, classe, specialite, statut, deletedAt])
+  @@index([anneeScolaireId, aBadge, statut, deletedAt])
   @@index([tuteurId, deletedAt])
   @@index([nom, prenom, dateNaissance])
 }

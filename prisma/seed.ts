@@ -84,6 +84,7 @@ async function genererModeleExcel() {
     { header: "etablissement", key: "etablissement", width: 26 },
     { header: "matricule_scolaire", key: "matricule_scolaire", width: 18 },
     { header: "lieu_residence", key: "lieu_residence", width: 18 },
+    { header: "a_son_badge", key: "a_son_badge", width: 14 },
     { header: "malade", key: "malade", width: 10 },
     { header: "details_maladie", key: "details_maladie", width: 28 },
     { header: "tuteur_nom", key: "tuteur_nom", width: 20 },
@@ -101,6 +102,7 @@ async function genererModeleExcel() {
     etablissement: "Lycée de Biyem-Assi",
     matricule_scolaire: "26LBA001",
     lieu_residence: "Kong",
+    a_son_badge: "NON",
     malade: "NON",
     details_maladie: "",
     tuteur_nom: "MBALLA",
@@ -670,6 +672,7 @@ async function main() {
     const tuteurId = i === 15 ? null : tuteurs[i % tuteurs.length]!.id;
     const id = formaterCodeApprenant(2026, i);
     const dateNaiss = dateUtc(2007 + (i % 4), 1 + (i % 12), 1 + (i % 27));
+    const aBadge = i % 3 === 0 && statut === StatutApprenant.ACTIF;
 
     const app = await prisma.apprenant.create({
       data: {
@@ -687,6 +690,7 @@ async function main() {
         lieuResidence: QUARTIERS[i % QUARTIERS.length]!,
         tuteurId,
         statut,
+        aBadge,
         dateEnregistrement: dateEnreg,
         anneeScolaireId: anneeEnCours.id,
       },
