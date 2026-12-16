@@ -98,3 +98,16 @@ export function doitMettreAJourActivite(
 ): boolean {
   return maintenant.getTime() - derniereActivite.getTime() >= seuilMs;
 }
+
+/**
+ * Indique si une session doit être automatiquement révoquée pour cause d'inactivité.
+ */
+export function estSessionExpireeParInactivite(
+  derniereActivite: Date,
+  delaiInactiviteMinutes: number,
+  maintenant = new Date(),
+): boolean {
+  if (delaiInactiviteMinutes <= 0) return false;
+  const delaiMs = delaiInactiviteMinutes * 60_000;
+  return maintenant.getTime() - derniereActivite.getTime() >= delaiMs;
+}

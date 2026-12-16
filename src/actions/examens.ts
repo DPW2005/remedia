@@ -104,6 +104,7 @@ export async function supprimerExamenAction(id: string): Promise<ResultatAction>
       api: "supprimerExamenAction",
     });
     revalidatePath("/examens");
+    revalidatePath("/");
     return { ok: true, message: "Examen déplacé dans la corbeille." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -165,6 +166,7 @@ export async function creerEvaluationAction(donnees: unknown): Promise<ResultatA
     });
     revalidatePath("/examens");
     revalidatePath(`/examens/${examenId}/resultats`);
+    revalidatePath("/");
     return { ok: true, message: "Évaluation ajoutée." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -205,6 +207,7 @@ export async function supprimerEvaluationAction(id: string): Promise<ResultatAct
       api: "supprimerEvaluationAction",
     });
     revalidatePath("/examens");
+    revalidatePath("/");
     return { ok: true, message: "Évaluation et notes associées déplacées dans la corbeille." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -267,6 +270,7 @@ export async function enregistrerNotesEvaluationAction(
     revalidatePath(`/examens/${ev.examenId}/evaluations/${evaluationId}`);
     revalidatePath(`/examens/${ev.examenId}/resultats`);
     revalidatePath("/examens");
+    revalidatePath("/");
     return { ok: true, message: `Notes enregistrées (${nbSaisies} saisie(s)).` };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };

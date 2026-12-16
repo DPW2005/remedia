@@ -4,6 +4,8 @@ import { getAnneeScolaireCourante } from "@/lib/annee-scolaire";
 import { exigerUtilisateurPage } from "@/lib/auth-server";
 import { chargerDonneesDashboard } from "@/lib/services/dashboard-query.service";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Tableau de bord",
 };

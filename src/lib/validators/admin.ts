@@ -1,6 +1,5 @@
 import { Role } from "@prisma/client";
 import { z } from "zod";
-import { CLASSES_LISTE } from "@/lib/constants";
 
 const motDePasseSchema = z
   .string()
@@ -47,9 +46,6 @@ export const parametresGenerauxSchema = z.object({
   jours_cours: z
     .array(z.coerce.number().int().min(1).max(7))
     .min(1, "Sélectionnez au moins un jour de cours."),
-  classes_actives: z
-    .array(z.enum(CLASSES_LISTE))
-    .min(1, "Sélectionnez au moins une classe active."),
   nom_commission: z.string().trim().min(2, "Nom de commission requis.").max(40),
   nom_organisation: z.string().trim().min(2, "Nom d'organisation requis.").max(40),
   conservation_logs_jours: z.coerce.number().int().min(7).max(3650),
@@ -59,5 +55,10 @@ export const parametresGenerauxSchema = z.object({
   }),
   max_echecs_connexion: z.coerce.number().int().min(2).max(20),
   duree_verrouillage_minutes: z.coerce.number().int().min(1).max(1440),
+  delai_revocation_session_minutes: z.coerce
+    .number()
+    .int()
+    .min(5, "Délai minimum : 5 minutes.")
+    .max(43200, "Délai maximum : 43 200 minutes (30 jours)."),
   delai_retard_appel_heures: z.coerce.number().int().min(1).max(720),
 });

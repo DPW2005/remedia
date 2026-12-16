@@ -5,6 +5,7 @@ import {
   connexionSchema,
   doitMettreAJourActivite,
   estCompteVerrouille,
+  estSessionExpireeParInactivite,
   extraireAdresseIp,
 } from "@/lib/auth-security";
 
@@ -84,5 +85,18 @@ describe("règles de sécurité d'authentification", () => {
     const t0 = new Date("2026-12-09T12:00:00Z");
     expect(doitMettreAJourActivite(t0, new Date("2026-12-09T12:00:30Z"))).toBe(false);
     expect(doitMettreAJourActivite(t0, new Date("2026-12-09T12:01:05Z"))).toBe(true);
+  });
+
+  it("détecte l'expiration d'une session après le délai d'inactivité configuré", () => {
+    const derniere = new Date("2026-12-09T10:00:00Z");
+    expect(
+      estSessionExpireeParInactivite(derniere, 120, new Date("2026-12-09T11:59:00Z")),
+    ).toBe(false);
+    expect(
+      estSessionExpireeParInactivite(derniere, 120, new Date("2026-12-09T12:00:00Z")),
+    ).toBe(true);
+    expect(
+      estSessionExpireeParInactivite(derniere, 120, new Date("2026-12-09T13:00:00Z")),
+    ).toBe(true);
   });
 });

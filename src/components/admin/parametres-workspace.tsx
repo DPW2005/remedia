@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CLASSES_LISTE, JOURS_SEMAINE } from "@/lib/constants";
+import { JOURS_SEMAINE } from "@/lib/constants";
 import type { ParametresApplication } from "@/lib/parametres";
 
 export function ParametresWorkspace({
@@ -27,7 +27,6 @@ export function ParametresWorkspace({
   const [nomCommission, setNomCommission] = useState(init.nom_commission);
   const [nomOrganisation, setNomOrganisation] = useState(init.nom_organisation);
   const [joursCours, setJoursCours] = useState<number[]>(init.jours_cours);
-  const [classesActives, setClassesActives] = useState<string[]>(init.classes_actives);
   const [conservationLogs, setConservationLogs] = useState(
     String(init.conservation_logs_jours),
   );
@@ -37,18 +36,15 @@ export function ParametresWorkspace({
   const [logsDefaut, setLogsDefaut] = useState(String(init.logs_lignes_defaut));
   const [maxEchecs, setMaxEchecs] = useState(String(init.max_echecs_connexion));
   const [dureeVerrou, setDureeVerrou] = useState(String(init.duree_verrouillage_minutes));
+  const [delaiRevocationSession, setDelaiRevocationSession] = useState(
+    String(init.delai_revocation_session_minutes),
+  );
   const [delaiAppel, setDelaiAppel] = useState(String(init.delai_retard_appel_heures));
   const [erreur, setErreur] = useState<string | null>(null);
 
   function toggleJour(num: number) {
     setJoursCours((prev) =>
       prev.includes(num) ? prev.filter((j) => j !== num) : [...prev, num].sort(),
-    );
-  }
-
-  function toggleClasse(cl: string) {
-    setClassesActives((prev) =>
-      prev.includes(cl) ? prev.filter((c) => c !== cl) : [...prev, cl],
     );
   }
 
@@ -59,7 +55,6 @@ export function ParametresWorkspace({
       const res = await enregistrerParametresAction({
         seuil_admission: Number(seuilAdmission),
         jours_cours: joursCours,
-        classes_actives: classesActives,
         nom_commission: nomCommission,
         nom_organisation: nomOrganisation,
         conservation_logs_jours: Number(conservationLogs),
@@ -67,6 +62,7 @@ export function ParametresWorkspace({
         logs_lignes_defaut: Number(logsDefaut),
         max_echecs_connexion: Number(maxEchecs),
         duree_verrouillage_minutes: Number(dureeVerrou),
+        delai_revocation_session_minutes: Number(delaiRevocationSession),
         delai_retard_appel_heures: Number(delaiAppel),
       });
       if (!res.ok) {
@@ -185,6 +181,24 @@ export function ParametresWorkspace({
                   required
                 />
               </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="p-session-inactiv">
+                  Délai de révocation auto d&apos;une session inactive (min)
+                </Label>
+                <Input
+                  id="p-session-inactiv"
+                  type="number"
+                  min="5"
+                  max="43200"
+                  value={delaiRevocationSession}
+                  onChange={(e) => setDelaiRevocationSession(e.target.value)}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  Ex. 120 min (2 h) — révoque automatiquement la session après cette durée
+                  d&apos;inactivité.
+                </p>
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="p-logs-j">Conservation logs (jours)</Label>
                 <Input
@@ -239,7 +253,10 @@ export function ParametresWorkspace({
 
         <Card>
           <CardHeader>
-            <CardTitle>Jours de cours & Classes actives</CardTitle>
+            <CardTitle>Jours de cours</CardTitle>
+            <CardDescription>
+              Jours habituels de cours pris en compte dans l&apos;organisation hebdomadaire.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -257,26 +274,6 @@ export function ParametresWorkspace({
                       className="h-4 w-4 accent-primary"
                     />
                     {j.libelle}
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Classes actives</Label>
-              <div className="flex flex-wrap gap-2">
-                {CLASSES_LISTE.map((cl) => (
-                  <label
-                    key={cl}
-                    className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs font-medium"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={classesActives.includes(cl)}
-                      onChange={() => toggleClasse(cl)}
-                      className="h-4 w-4 accent-primary"
-                    />
-                    {cl}
                   </label>
                 ))}
               </div>

@@ -280,8 +280,8 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
     }
 
     const entries = Object.entries(parsed.data);
-    await prisma.$transaction(
-      entries.map(([cle, val]) => {
+    await prisma.$transaction([
+      ...entries.map(([cle, val]) => {
         const ser = serialiserParametre(val);
         return prisma.parametre.upsert({
           where: { cle },
@@ -289,7 +289,8 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
           create: { cle, valeur: ser.valeur, type: ser.type },
         });
       }),
-    );
+      prisma.parametre.deleteMany({ where: { cle: "classes_actives" } }),
+    ]);
 
     await enregistrerLog({
       utilisateurId: admin.id,

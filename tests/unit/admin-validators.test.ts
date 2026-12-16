@@ -31,7 +31,6 @@ describe("validation administration et utilitaires de sécurité", () => {
     const ok = parametresGenerauxSchema.safeParse({
       seuil_admission: 10,
       jours_cours: [1, 2, 3, 4, 5, 6],
-      classes_actives: ["3ème", "PS"],
       nom_commission: "CCRN",
       nom_organisation: "CRECK",
       conservation_logs_jours: 180,
@@ -39,6 +38,7 @@ describe("validation administration et utilitaires de sécurité", () => {
       logs_lignes_defaut: 100,
       max_echecs_connexion: 5,
       duree_verrouillage_minutes: 15,
+      delai_revocation_session_minutes: 120,
       delai_retard_appel_heures: 24,
     });
     expect(ok.success).toBe(true);
@@ -46,7 +46,6 @@ describe("validation administration et utilitaires de sécurité", () => {
     const invalideLignes = parametresGenerauxSchema.safeParse({
       seuil_admission: 10,
       jours_cours: [1],
-      classes_actives: ["3ème"],
       nom_commission: "CCRN",
       nom_organisation: "CRECK",
       conservation_logs_jours: 180,
@@ -54,9 +53,25 @@ describe("validation administration et utilitaires de sécurité", () => {
       logs_lignes_defaut: 50,
       max_echecs_connexion: 5,
       duree_verrouillage_minutes: 15,
+      delai_revocation_session_minutes: 120,
       delai_retard_appel_heures: 24,
     });
     expect(invalideLignes.success).toBe(false);
+
+    const invalideSessionDelai = parametresGenerauxSchema.safeParse({
+      seuil_admission: 10,
+      jours_cours: [1],
+      nom_commission: "CCRN",
+      nom_organisation: "CRECK",
+      conservation_logs_jours: 180,
+      conservation_corbeille_jours: 30,
+      logs_lignes_defaut: 100,
+      max_echecs_connexion: 5,
+      duree_verrouillage_minutes: 15,
+      delai_revocation_session_minutes: 2,
+      delai_retard_appel_heures: 24,
+    });
+    expect(invalideSessionDelai.success).toBe(false);
   });
 
   it("résume proprement un User-Agent", () => {

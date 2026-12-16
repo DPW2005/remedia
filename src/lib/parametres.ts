@@ -1,11 +1,10 @@
 import { TypeParametre } from "@prisma/client";
-import { APP_IDENTITY, CLASSES_LISTE, JOURS_COURS_DEFAUT } from "./constants";
+import { APP_IDENTITY, JOURS_COURS_DEFAUT } from "./constants";
 import { prisma } from "./prisma";
 
 export const PARAMETRES_DEFAUT = {
   seuil_admission: 10,
   jours_cours: [...JOURS_COURS_DEFAUT] as number[],
-  classes_actives: [...CLASSES_LISTE] as string[],
   nom_commission: APP_IDENTITY.commissionDefaut as string,
   nom_organisation: APP_IDENTITY.organisationDefaut as string,
   conservation_logs_jours: 180,
@@ -13,6 +12,7 @@ export const PARAMETRES_DEFAUT = {
   logs_lignes_defaut: 100,
   max_echecs_connexion: 5,
   duree_verrouillage_minutes: 15,
+  delai_revocation_session_minutes: 120,
   delai_retard_appel_heures: 24,
 } as const;
 
@@ -21,7 +21,6 @@ export type CleParametre = keyof typeof PARAMETRES_DEFAUT;
 export interface ParametresApplication {
   seuil_admission: number;
   jours_cours: number[];
-  classes_actives: string[];
   nom_commission: string;
   nom_organisation: string;
   conservation_logs_jours: number;
@@ -29,6 +28,7 @@ export interface ParametresApplication {
   logs_lignes_defaut: number;
   max_echecs_connexion: number;
   duree_verrouillage_minutes: number;
+  delai_revocation_session_minutes: number;
   delai_retard_appel_heures: number;
 }
 
@@ -68,7 +68,6 @@ export async function getParametres(): Promise<ParametresApplication> {
   return {
     seuil_admission: lireNombre("seuil_admission", PARAMETRES_DEFAUT.seuil_admission),
     jours_cours: lireTableau<number>("jours_cours", PARAMETRES_DEFAUT.jours_cours),
-    classes_actives: lireTableau<string>("classes_actives", PARAMETRES_DEFAUT.classes_actives),
     nom_commission: lireChaine("nom_commission", PARAMETRES_DEFAUT.nom_commission),
     nom_organisation: lireChaine("nom_organisation", PARAMETRES_DEFAUT.nom_organisation),
     conservation_logs_jours: lireNombre("conservation_logs_jours", PARAMETRES_DEFAUT.conservation_logs_jours),
@@ -76,6 +75,10 @@ export async function getParametres(): Promise<ParametresApplication> {
     logs_lignes_defaut: lireNombre("logs_lignes_defaut", PARAMETRES_DEFAUT.logs_lignes_defaut),
     max_echecs_connexion: lireNombre("max_echecs_connexion", PARAMETRES_DEFAUT.max_echecs_connexion),
     duree_verrouillage_minutes: lireNombre("duree_verrouillage_minutes", PARAMETRES_DEFAUT.duree_verrouillage_minutes),
+    delai_revocation_session_minutes: lireNombre(
+      "delai_revocation_session_minutes",
+      PARAMETRES_DEFAUT.delai_revocation_session_minutes,
+    ),
     delai_retard_appel_heures: lireNombre("delai_retard_appel_heures", PARAMETRES_DEFAUT.delai_retard_appel_heures),
   };
 }

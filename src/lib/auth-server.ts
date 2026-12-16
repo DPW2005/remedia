@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { auth } from "./auth";
-import { doitMettreAJourActivite } from "./auth-security";
+import { doitMettreAJourActivite, estSessionExpireeParInactivite } from "./auth-security";
+import { getParametres } from "./parametres";
 import { exigerPermission, type Permission } from "./permissions";
 import { prisma } from "./prisma";
 
@@ -48,6 +49,21 @@ export async function getSessionActive(): Promise<UtilisateurSession | null> {
   }
 
   const maintenant = new Date();
+  const parametres = await getParametres();
+  if (
+    estSessionExpireeParInactivite(
+      dbSession.derniereActivite,
+      parametres.delai_revocation_session_minutes,
+      maintenant,
+    )
+  ) {
+    await prisma.session.update({
+      where: { id: dbSession.id },
+      data: { revoquee: true },
+    });
+    return null;
+  }
+
   if (doitMettreAJourActivite(dbSession.derniereActivite, maintenant)) {
     await prisma.session.update({
       where: { id: dbSession.id },

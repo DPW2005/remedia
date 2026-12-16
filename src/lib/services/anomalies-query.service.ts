@@ -1,9 +1,5 @@
-import { StatutApprenant, StatutSeance } from "@prisma/client";
-import {
-  apprenantSuitMatiere,
-  formaterClasseSpecialite,
-  resoudreClasseEffectiveApprenant,
-} from "@/lib/constants";
+import { StatutApprenant, StatutPresence, StatutSeance } from "@prisma/client";
+import { apprenantSuitMatiere } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import {
@@ -19,7 +15,18 @@ export async function chargerAnomaliesAnnee(
     timeZone: "Africa/Douala",
   }).format(new Date());
 
-  const [seances, apprenants, enseignants, cours, evaluations] = await Promise.all([
+  const [
+    seances,
+    absencesJustifiees,
+    apprenants,
+    enseignants,
+    departements,
+    matieres,
+    cours,
+    creneaux,
+    examens,
+    evaluations,
+  ] = await Promise.all([
     prisma.seance.findMany({
       where: {
         ...NON_SUPPRIME,
@@ -29,6 +36,21 @@ export async function chargerAnomaliesAnnee(
       },
       include: { coursPlanifie: { include: { matiere: true } } },
       orderBy: { date: "desc" },
+    }),
+    prisma.presence.findMany({
+      where: {
+        ...NON_SUPPRIME,
+        statut: StatutPresence.ABSENT_JUSTIFIE,
+        OR: [{ motif: null }, { motif: "" }],
+        seance: { ...NON_SUPPRIME, anneeScolaireId },
+        apprenant: NON_SUPPRIME,
+      },
+      include: {
+        apprenant: { select: { nom: true, prenom: true } },
+        seance: {
+          include: { coursPlanifie: { include: { matiere: { select: { nom: true } } } } },
+        },
+      },
     }),
     prisma.apprenant.findMany({
       where: { ...NON_SUPPRIME, anneeScolaireId },
@@ -43,6 +65,14 @@ export async function chargerAnomaliesAnnee(
         },
       },
     }),
+    prisma.departement.findMany({
+      where: NON_SUPPRIME,
+      include: { responsable: { select: { deletedAt: true } } },
+    }),
+    prisma.matiere.findMany({
+      where: { ...NON_SUPPRIME, anneeScolaireId },
+      include: { coursPlanifies: { where: NON_SUPPRIME, select: { id: true } } },
+    }),
     prisma.coursPlanifie.findMany({
       where: { ...NON_SUPPRIME, anneeScolaireId },
       include: {
@@ -50,6 +80,24 @@ export async function chargerAnomaliesAnnee(
         enseignant: { select: { nom: true, prenom: true } },
         creneaux: { where: NON_SUPPRIME, select: { id: true } },
       },
+    }),
+    prisma.creneauHoraire.findMany({
+      where: {
+        ...NON_SUPPRIME,
+        coursPlanifie: { ...NON_SUPPRIME, anneeScolaireId },
+      },
+      include: {
+        coursPlanifie: {
+          include: {
+            matiere: true,
+            enseignant: { select: { id: true, nom: true, prenom: true } },
+          },
+        },
+      },
+    }),
+    prisma.examen.findMany({
+      where: { ...NON_SUPPRIME, anneeScolaireId },
+      include: { evaluations: { where: NON_SUPPRIME, select: { id: true } } },
     }),
     prisma.evaluation.findMany({
       where: {
@@ -59,7 +107,10 @@ export async function chargerAnomaliesAnnee(
       include: {
         examen: { select: { id: true, nom: true } },
         coursPlanifie: { include: { matiere: true } },
-        notes: { where: { ...NON_SUPPRIME, valeur: { not: null } }, select: { id: true } },
+        notes: {
+          where: { ...NON_SUPPRIME, valeur: { not: null } },
+          select: { apprenantId: true },
+        },
       },
     }),
   ]);
@@ -67,6 +118,7 @@ export async function chargerAnomaliesAnnee(
   const apprenantsActifs = apprenants
     .filter((a) => a.statut === StatutApprenant.ACTIF)
     .map((a) => ({
+      id: a.id,
       classe: classeVersLibelle(a.classe),
       specialite: a.specialite,
     }));
@@ -79,10 +131,15 @@ export async function chargerAnomaliesAnnee(
       dateFr: formaterDate(s.date),
       heureDebut: s.heureDebut,
       matiereNom: s.coursPlanifie.matiere.nom,
-      classe: resoudreClasseEffectiveApprenant(
-        classeVersLibelle(s.coursPlanifie.matiere.classe),
-        s.coursPlanifie.matiere.specialite,
-      ),
+      classe: classeVersLibelle(s.coursPlanifie.matiere.classe),
+      specialite: s.coursPlanifie.matiere.specialite,
+    })),
+    absencesJustifieesSansMotif: absencesJustifiees.map((p) => ({
+      presenceId: p.id,
+      seanceId: p.seanceId,
+      dateFr: formaterDate(p.seance.date),
+      matiereNom: p.seance.coursPlanifie.matiere.nom,
+      apprenantNomComplet: `${p.apprenant.nom} ${p.apprenant.prenom}`,
     })),
     apprenants: apprenants.map((a) => ({
       id: a.id,
@@ -90,7 +147,8 @@ export async function chargerAnomaliesAnnee(
       prenom: a.prenom,
       dateNaissanceIso: formatDateIsoUtc(a.dateNaissance),
       matriculeScolaire: a.matriculeScolaire,
-      classe: resoudreClasseEffectiveApprenant(classeVersLibelle(a.classe), a.specialite),
+      classe: classeVersLibelle(a.classe),
+      specialite: a.specialite,
       statutActif: a.statut === StatutApprenant.ACTIF,
       tuteurActifPresent: Boolean(a.tuteurId && a.tuteur && !a.tuteur.deletedAt),
       malade: a.malade,
@@ -102,32 +160,60 @@ export async function chargerAnomaliesAnnee(
       prenom: e.prenom,
       nbCreneauxActifs: e.coursPlanifies.reduce((acc, c) => acc + c.creneaux.length, 0),
     })),
+    departements: departements.map((d) => ({
+      id: d.id,
+      nom: d.nom,
+      responsableActifPresent: Boolean(d.responsableId && d.responsable && !d.responsable.deletedAt),
+    })),
+    matieres: matieres.map((m) => ({
+      id: m.id,
+      nom: m.nom,
+      classe: classeVersLibelle(m.classe),
+      specialite: m.specialite,
+      nbCoursPlanifies: m.coursPlanifies.length,
+    })),
     cours: cours.map((c) => ({
       id: c.id,
       matiereNom: c.matiere.nom,
-      classe: resoudreClasseEffectiveApprenant(
-        classeVersLibelle(c.matiere.classe),
-        c.matiere.specialite,
-      ),
+      classe: classeVersLibelle(c.matiere.classe),
+      specialite: c.matiere.specialite,
       enseignantNomComplet: `${c.enseignant.nom} ${c.enseignant.prenom}`,
       nbCreneauxActifs: c.creneaux.length,
+    })),
+    creneaux: creneaux.map((cr) => ({
+      id: cr.id,
+      jourSemaine: cr.jourSemaine,
+      heureDebut: cr.heureDebut,
+      heureFin: cr.heureFin,
+      salle: cr.salle,
+      enseignantId: cr.coursPlanifie.enseignant.id,
+      enseignantNomComplet: `${cr.coursPlanifie.enseignant.nom} ${cr.coursPlanifie.enseignant.prenom}`,
+      matiereNom: cr.coursPlanifie.matiere.nom,
+      classe: classeVersLibelle(cr.coursPlanifie.matiere.classe),
+      specialite: cr.coursPlanifie.matiere.specialite,
+    })),
+    examens: examens.map((ex) => ({
+      id: ex.id,
+      nom: ex.nom,
+      nbEvaluations: ex.evaluations.length,
     })),
     evaluations: evaluations.map((ev) => {
       const matiere = {
         classe: classeVersLibelle(ev.coursPlanifie.matiere.classe),
         specialite: ev.coursPlanifie.matiere.specialite,
       };
-      const attendus = apprenantsActifs.filter((a) =>
-        apprenantSuitMatiere(a, matiere),
-      ).length;
+      const attendus = apprenantsActifs.filter((a) => apprenantSuitMatiere(a, matiere));
+      const notesIds = new Set(ev.notes.map((n) => n.apprenantId));
+      const notesSaisies = attendus.filter((a) => notesIds.has(a.id)).length;
       return {
         id: ev.id,
         examenId: ev.examen.id,
         examenNom: ev.examen.nom,
         matiereNom: ev.coursPlanifie.matiere.nom,
-        classe: formaterClasseSpecialite(matiere.classe, matiere.specialite) as never,
-        apprenantsAttendus: attendus,
-        notesSaisies: ev.notes.length,
+        classe: matiere.classe,
+        specialite: matiere.specialite,
+        apprenantsAttendus: attendus.length,
+        notesSaisies,
       };
     }),
   });

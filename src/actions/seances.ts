@@ -225,6 +225,7 @@ export async function modifierSeanceAction(donnees: unknown): Promise<ResultatAc
     revalidatePath("/seances");
     revalidatePath("/emploi-du-temps");
     revalidatePath(`/appel/${seance.id}`);
+    revalidatePath("/");
     return { ok: true, message: "Séance mise à jour." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -264,6 +265,7 @@ export async function supprimerSeanceAction(id: string): Promise<ResultatAction>
 
     revalidatePath("/seances");
     revalidatePath("/emploi-du-temps");
+    revalidatePath("/");
     return { ok: true, message: "Séance et présences associées déplacées dans la corbeille." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };

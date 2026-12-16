@@ -2,7 +2,10 @@ import { SessionsWorkspace } from "@/components/admin/sessions-workspace";
 import { exigerPermissionServeur } from "@/lib/auth-server";
 import { formaterDateHeure } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
-import { resumerUserAgent } from "@/lib/services/maintenance.service";
+import {
+  resumerUserAgent,
+  revoquerSessionsInactives,
+} from "@/lib/services/maintenance.service";
 
 export const metadata = {
   title: "Administration — Sessions & sécurité",
@@ -10,6 +13,7 @@ export const metadata = {
 
 export default async function AdminSessionsPage() {
   const courant = await exigerPermissionServeur("admin:sessions:gerer");
+  await revoquerSessionsInactives();
 
   const [sessionsRaw, comptesRaw, tentativesRaw] = await Promise.all([
     prisma.session.findMany({

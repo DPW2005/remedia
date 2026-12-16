@@ -43,6 +43,8 @@ export async function GET(req: NextRequest) {
   const dateDebut = sp.get("dateDebut") ?? annee.dateDebut.toISOString().slice(0, 10);
   const dateFin = sp.get("dateFin") ?? annee.dateFin.toISOString().slice(0, 10);
   const periodeLabel = sp.get("label") ?? "Bilan périodique";
+  const filtreClasse = sp.get("classe") ?? "TOUTES";
+  const filtreSpecialite = sp.get("specialite") ?? "TOUTES";
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateDebut) || !/^\d{4}-\d{2}-\d{2}$/.test(dateFin)) {
     return NextResponse.json({ erreur: "Dates invalides" }, { status: 400 });
@@ -53,6 +55,8 @@ export async function GET(req: NextRequest) {
     dateDebutIso: dateDebut,
     dateFinIso: dateFin,
     periodeLabel,
+    filtreClasse,
+    filtreSpecialite,
   });
 
   if (!rapport) {
@@ -81,18 +85,45 @@ export async function GET(req: NextRequest) {
     sSynth.getColumn(2).width = 18;
 
     const sPres = wb.addWorksheet("Présences par classe");
-    sPres.addRow(["Classe", "Effectif actif", "Pointages", "Présents", "Absents", "Taux (%)"]);
+    sPres.addRow([
+      "Classe",
+      "Spécialité",
+      "Effectif actif",
+      "Pointages",
+      "Présents",
+      "Absents",
+      "Taux (%)",
+    ]);
     for (const r of rapport.presencesParClasse) {
-      sPres.addRow([r.classe, r.effectifActif, r.totalPointages, r.presents, r.absents, r.tauxPresence]);
+      sPres.addRow([
+        r.classe,
+        r.specialite ?? "—",
+        r.effectifActif,
+        r.totalPointages,
+        r.presents,
+        r.absents,
+        r.tauxPresence,
+      ]);
     }
 
     const sExam = wb.addWorksheet("Examens");
-    sExam.addRow(["Examen", "Classe", "Effectif", "Admis", "Refusés", "Incomplets", "Réussite (%)", "Moyenne"]);
+    sExam.addRow([
+      "Examen",
+      "Classe",
+      "Spécialité",
+      "Effectif",
+      "Admis",
+      "Refusés",
+      "Incomplets",
+      "Réussite (%)",
+      "Moyenne",
+    ]);
     for (const ex of rapport.examens) {
       for (const cl of ex.resultatsParClasse) {
         sExam.addRow([
           ex.nom,
           cl.classe,
+          cl.specialite ?? "—",
           cl.total,
           cl.admis,
           cl.refuses,
@@ -161,13 +192,21 @@ export async function GET(req: NextRequest) {
         : {
             table: {
               headerRows: 1,
-              widths: ["*", 50, 45, 50, 58, 60, 60],
+              widths: [55, "*", 46, 42, 46, 54, 56, 56],
               body: [
-                ["Classe", "Effectif", "Admis", "Refusés", "Incomplets", "Réussite", "Moyenne"].map(
-                  (h) => ({ text: h, style: "th" }),
-                ),
+                [
+                  "Classe",
+                  "Spécialité",
+                  "Effectif",
+                  "Admis",
+                  "Refusés",
+                  "Incomplets",
+                  "Réussite",
+                  "Moyenne",
+                ].map((h) => ({ text: h, style: "th" })),
                 ...ex.resultatsParClasse.map((c) => [
                   { text: c.classe, style: "td" },
+                  { text: c.specialite ?? "—", style: "td" },
                   { text: String(c.total), style: "td" },
                   { text: String(c.admis), style: "td" },
                   { text: String(c.refuses), style: "td" },
@@ -257,18 +296,27 @@ export async function GET(req: NextRequest) {
           vLineWidth: () => 0.5,
         },
       },
-      { text: "2. Effectifs et présence par classe", style: "section" },
+      { text: "2. Effectifs et présence par classe et spécialité", style: "section" },
       {
         table: {
           headerRows: 1,
-          widths: ["*", 70, 70, 70, 70, 70],
+          widths: [60, "*", 65, 60, 55, 55, 55],
           body: [
-            ["Classe", "Effectif actif", "Pointages", "Présents", "Absents", "Taux"].map((h) => ({
+            [
+              "Classe",
+              "Spécialité",
+              "Effectif actif",
+              "Pointages",
+              "Présents",
+              "Absents",
+              "Taux",
+            ].map((h) => ({
               text: h,
               style: "th",
             })),
             ...rapport.presencesParClasse.map((c) => [
               { text: c.classe, style: "td" },
+              { text: c.specialite ?? "—", style: "td" },
               { text: String(c.effectifActif), style: "td" },
               { text: String(c.totalPointages), style: "td" },
               { text: String(c.presents), style: "td" },

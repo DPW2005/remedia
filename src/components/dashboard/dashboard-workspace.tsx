@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { RefreshCw } from "lucide-react";
 import {
   Area,
   AreaChart,
@@ -51,10 +52,11 @@ export function DashboardWorkspace({
   prenomUtilisateur: string;
 }) {
   const router = useRouter();
+  const [actualisation, startActualisation] = useTransition();
   const [debut, setDebut] = useState(data.periodePresence.debutIso);
   const [fin, setFin] = useState(data.periodePresence.finIso);
-
-  const classesPrioritaires = data.effectifsParClasse.filter((c) => c.prioritaire);
+  const [vueEffectifs, setVueEffectifs] = useState<"classe" | "specialite">("classe");
+  const [vuePresences, setVuePresences] = useState<"classe" | "specialite">("classe");
 
   function appliquerPeriode(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +67,12 @@ export function DashboardWorkspace({
     setDebut(data.annee.dateDebutIso);
     setFin(data.annee.dateFinIso);
     router.push("/");
+  }
+
+  function actualiserDonnees() {
+    startActualisation(() => {
+      router.refresh();
+    });
   }
 
   return (
@@ -123,6 +131,18 @@ export function DashboardWorkspace({
           >
             Année entière
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8"
+            onClick={actualiserDonnees}
+            disabled={actualisation}
+            title="Recharger les données depuis la base"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${actualisation ? "animate-spin" : ""}`} />
+            Actualiser
+          </Button>
         </form>
       </div>
 
@@ -165,11 +185,11 @@ export function DashboardWorkspace({
 
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Classes prioritaires (actifs)</CardDescription>
+            <CardDescription>Classes (apprenants actifs)</CardDescription>
             <CardTitle className="text-base">3ème, PS, PA4, TS, TA4</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-1.5 text-xs">
-            {classesPrioritaires.map((c) => (
+            {data.effectifsParClasse.map((c) => (
               <Badge key={c.classe} variant="outline">
                 {c.classe} : {c.actifs}
               </Badge>
@@ -184,7 +204,7 @@ export function DashboardWorkspace({
           <CardHeader>
             <CardTitle>Évolution de l&apos;effectif actif</CardTitle>
             <CardDescription>
-              Reconstruite à partir de l&apos;historique des statuts sur l&apos;année
+              Reconstruite depuis la base de données (statuts actuels et historique mensuel)
             </CardDescription>
           </CardHeader>
           <CardContent className="h-64 w-full min-w-0">
@@ -235,62 +255,144 @@ export function DashboardWorkspace({
       {/* Effectifs par classe + Taux de présence par classe */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Effectifs actifs par classe</CardTitle>
-            <CardDescription>
-              Priorité sur 3ème, PS, PA4, TS et TA4 (en vert foncé)
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Effectifs actifs par classe</CardTitle>
+              <CardDescription>
+                {vueEffectifs === "classe"
+                  ? "Total des apprenants actifs sur les 5 classes (BD)"
+                  : "Détail par classe et spécialité"}
+              </CardDescription>
+            </div>
+            <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setVueEffectifs("classe")}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                  vueEffectifs === "classe"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Par classe
+              </button>
+              <button
+                type="button"
+                onClick={() => setVueEffectifs("specialite")}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                  vueEffectifs === "specialite"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Par spécialité
+              </button>
+            </div>
           </CardHeader>
           <CardContent className="h-72 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.effectifsParClasse}>
-                <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
-                <XAxis
-                  dataKey="classe"
-                  tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
-                  interval={0}
-                  angle={-25}
-                  textAnchor="end"
-                  height={50}
-                />
-                <YAxis allowDecimals={false} tick={AXE_TICK} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} />
-                <Bar dataKey="actifs" name="Actifs" radius={[4, 4, 0, 0]}>
-                  {data.effectifsParClasse.map((entry) => (
-                    <Cell
-                      key={entry.classe}
-                      fill={entry.prioritaire ? VERT_CRECK : "var(--color-muted-foreground)"}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            {vueEffectifs === "classe" ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.effectifsParClasse}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
+                  <XAxis dataKey="classe" tick={AXE_TICK} />
+                  <YAxis allowDecimals={false} tick={AXE_TICK} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Bar dataKey="actifs" name="Actifs" fill={VERT_CRECK} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : data.effectifsParClasseSpecialite.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aucun apprenant enregistré.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.effectifsParClasseSpecialite}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
+                  <XAxis
+                    dataKey="classeAffichee"
+                    tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+                    interval={0}
+                    angle={-25}
+                    textAnchor="end"
+                    height={55}
+                  />
+                  <YAxis allowDecimals={false} tick={AXE_TICK} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Bar dataKey="actifs" name="Actifs" fill={VERT_CRECK} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Taux de présence par classe (%)</CardTitle>
-            <CardDescription>
-              Sur la période sélectionnée (priorité 3ème, PS, PA4, TS, TA4)
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Taux de présence par classe (%)</CardTitle>
+              <CardDescription>
+                {vuePresences === "classe"
+                  ? "Sur la période sélectionnée (par classe)"
+                  : "Sur la période sélectionnée (par classe & spécialité)"}
+              </CardDescription>
+            </div>
+            <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setVuePresences("classe")}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                  vuePresences === "classe"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Par classe
+              </button>
+              <button
+                type="button"
+                onClick={() => setVuePresences("specialite")}
+                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                  vuePresences === "specialite"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Par spécialité
+              </button>
+            </div>
           </CardHeader>
           <CardContent className="h-72 w-full min-w-0">
-            {data.presences.parClasse.length === 0 ? (
+            {(vuePresences === "classe"
+              ? data.presences.parClasse
+              : data.presences.parClasseSpecialite
+            ).length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Aucun pointage de présence sur la période sélectionnée.
               </p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.presences.parClasse}>
+                <BarChart
+                  data={
+                    vuePresences === "classe"
+                      ? data.presences.parClasse
+                      : data.presences.parClasseSpecialite
+                  }
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
-                  <XAxis dataKey="classe" tick={AXE_TICK} />
+                  <XAxis
+                    dataKey={vuePresences === "classe" ? "classe" : "classeAffichee"}
+                    tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+                    interval={0}
+                    angle={vuePresences === "specialite" ? -25 : 0}
+                    textAnchor={vuePresences === "specialite" ? "end" : "middle"}
+                    height={vuePresences === "specialite" ? 55 : 30}
+                  />
                   <YAxis domain={[0, 100]} tick={AXE_TICK} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Bar dataKey="tauxPresence" name="Taux de présence (%)" radius={[4, 4, 0, 0]}>
-                    {data.presences.parClasse.map((entry) => (
+                    {(vuePresences === "classe"
+                      ? data.presences.parClasse
+                      : data.presences.parClasseSpecialite
+                    ).map((entry) => (
                       <Cell
-                        key={entry.classe}
+                        key={"classe" in entry ? entry.classe : entry.cle}
                         fill={
                           entry.tauxPresence >= 75
                             ? VERT_CRECK

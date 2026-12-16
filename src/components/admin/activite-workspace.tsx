@@ -13,7 +13,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { AppelEnRetard } from "@/lib/services/activite.service";
+import type {
+  AppelEnRetard,
+  SyntheseModelesActivite,
+} from "@/lib/services/activite.service";
 
 export interface ActiviteJourDto {
   dateFr: string;
@@ -24,20 +27,26 @@ export interface ActiviteUtilisateurDto {
   identifiant: string;
   nomComplet: string;
   role: string;
+  actif: boolean;
+  derniereConnexionFr: string | null;
   operations30j: number;
   derniereActiviteFr: string | null;
   dernierMessage: string | null;
 }
 
 export function ActiviteWorkspace({
+  anneeLibelle,
   parJour,
   parUtilisateur,
   retardsAppel,
+  synthese,
   delaiRetardHeures,
 }: {
+  anneeLibelle: string | null;
   parJour: ActiviteJourDto[];
   parUtilisateur: ActiviteUtilisateurDto[];
   retardsAppel: AppelEnRetard[];
+  synthese: SyntheseModelesActivite;
   delaiRetardHeures: number;
 }) {
   const totalOperations30j = parUtilisateur.reduce((a, u) => a + u.operations30j, 0);
@@ -47,12 +56,13 @@ export function ActiviteWorkspace({
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Statistiques d&apos;activité</h1>
         <p className="text-sm text-muted-foreground">
-          Opérations sur les 30 derniers jours et suivi des saisies d&apos;appel en retard (&gt;{" "}
-          {delaiRetardHeures} h).
+          {anneeLibelle ? `Année ${anneeLibelle} · ` : ""}
+          Opérations sur les 30 derniers jours, activité des modèles et suivi des saisies
+          d&apos;appel en retard (&gt; {delaiRetardHeures} h).
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Opérations (30 jours)</CardDescription>
@@ -69,6 +79,14 @@ export function ActiviteWorkspace({
         </Card>
         <Card>
           <CardHeader className="pb-2">
+            <CardDescription>Apprenants actifs</CardDescription>
+            <CardTitle className="text-2xl">
+              {synthese.apprenants.actifs} / {synthese.apprenants.total}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
             <CardDescription>Appels en retard (&gt; {delaiRetardHeures} h)</CardDescription>
             <CardTitle className={retardsAppel.length > 0 ? "text-2xl text-destructive" : "text-2xl"}>
               {retardsAppel.length}
@@ -76,6 +94,138 @@ export function ActiviteWorkspace({
           </CardHeader>
         </Card>
       </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Matières &amp; Créneaux</CardTitle>
+            <CardDescription>
+              {synthese.pedagogie.matieresTotal} matière(s) · {synthese.pedagogie.coursPlanifies}{" "}
+              cours planifié(s)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Tronc commun / Spécialisées</span>
+              <span className="font-medium">
+                {synthese.pedagogie.matieresTroncCommun} / {synthese.pedagogie.matieresSpecialisees}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Créneaux fixes (Lun/Mar/Jeu/Ven 16h-18h)</span>
+              <span className="font-medium">{synthese.pedagogie.creneauxFixes}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Créneaux Mer / Sam / Dim</span>
+              <span className="font-medium">{synthese.pedagogie.creneauxVariables}</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Séances &amp; Appels</CardTitle>
+            <CardDescription>
+              {synthese.seances.total} séance(s) sur l&apos;année · {synthese.seances.avecAppel} avec
+              appel
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Tenues / Planifiées</span>
+              <span className="font-medium">
+                {synthese.seances.tenues} / {synthese.seances.planifiees}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Reportées</span>
+              <span className="font-medium">{synthese.seances.reportees}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Annulées</span>
+              <span className="font-medium">{synthese.seances.annulees}</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Examens &amp; Évaluations</CardTitle>
+            <CardDescription>
+              {synthese.examens.total} examen(s) · {synthese.examens.evaluationsTotal} évaluation(s)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Évaluations remplies</span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                {synthese.examens.evaluationsRemplies}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Incomplètes / Vides</span>
+              <span className="font-medium">
+                {synthese.examens.evaluationsIncompletes} / {synthese.examens.evaluationsVides}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Notes saisies</span>
+              <span className="font-medium">{synthese.examens.notesSaisies}</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Effectifs par Classe &amp; Spécialité</CardTitle>
+          <CardDescription>
+            Répartition des apprenants selon le modèle socle (3ème, PS, PA4, TS, TA4) et spécialité
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Classe</TableHead>
+                <TableHead>Spécialité</TableHead>
+                <TableHead className="text-right">Actifs</TableHead>
+                <TableHead className="text-right">Suspendus</TableHead>
+                <TableHead className="text-right">Exclus</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {synthese.apprenants.parClasseSpecialite.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-16 text-center text-muted-foreground">
+                    Aucun apprenant enregistré pour l&apos;année en cours.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                synthese.apprenants.parClasseSpecialite.map((ligne) => (
+                  <TableRow key={ligne.cle}>
+                    <TableCell className="font-medium">{ligne.classe}</TableCell>
+                    <TableCell>
+                      {ligne.specialite ? (
+                        <Badge variant="outline">{ligne.specialite}</Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Non renseignée</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold text-emerald-700 dark:text-emerald-400">
+                      {ligne.actifs}
+                    </TableCell>
+                    <TableCell className="text-right">{ligne.suspendus}</TableCell>
+                    <TableCell className="text-right">{ligne.exclus}</TableCell>
+                    <TableCell className="text-right font-semibold">{ligne.total}</TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -123,6 +273,7 @@ export function ActiviteWorkspace({
                 <TableHead>Utilisateur</TableHead>
                 <TableHead>Rôle</TableHead>
                 <TableHead>Opérations (30 j)</TableHead>
+                <TableHead>Dernière connexion</TableHead>
                 <TableHead>Dernière activité</TableHead>
                 <TableHead>Dernière action</TableHead>
               </TableRow>
@@ -132,12 +283,15 @@ export function ActiviteWorkspace({
                 <TableRow key={u.identifiant}>
                   <TableCell>
                     <p className="font-medium">{u.nomComplet}</p>
-                    <p className="text-xs text-muted-foreground">@{u.identifiant}</p>
+                    <p className="text-xs text-muted-foreground">
+                      @{u.identifiant} {!u.actif && "· Désactivé"}
+                    </p>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{u.role}</Badge>
+                    <Badge variant={u.actif ? "outline" : "secondary"}>{u.role}</Badge>
                   </TableCell>
                   <TableCell className="font-semibold">{u.operations30j}</TableCell>
+                  <TableCell className="text-xs">{u.derniereConnexionFr ?? "—"}</TableCell>
                   <TableCell className="text-xs">{u.derniereActiviteFr ?? "—"}</TableCell>
                   <TableCell className="max-w-xs truncate text-xs text-muted-foreground">
                     {u.dernierMessage ?? "—"}
@@ -181,7 +335,7 @@ export function ActiviteWorkspace({
                       {r.dateFr} (fin {r.heureFin})
                     </TableCell>
                     <TableCell className="font-medium">
-                      {r.matiereNom} ({r.classe})
+                      {r.matiereNom} ({r.classeAffichee})
                     </TableCell>
                     <TableCell className="text-xs">{r.enseignantNomComplet}</TableCell>
                     <TableCell>
