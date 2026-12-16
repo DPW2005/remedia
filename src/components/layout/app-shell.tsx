@@ -200,7 +200,7 @@ export function AppShell({
   return (
     <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       {/* Barre latérale ordinateur */}
-      <aside className="no-print hidden w-64 shrink-0 border-r bg-card p-3 lg:flex lg:flex-col">
+      <aside className="no-print hidden w-64 shrink-0 border-r bg-card p-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
         <SidebarNav pathname={pathname} utilisateur={utilisateur} />
       </aside>
 

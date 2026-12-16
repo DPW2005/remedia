@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { StatutSeance } from "@prisma/client";
 import {
+  calculerFenetreGenerationSemaine,
   calculerOccurrencesCreneaux,
   detecterConflitSeance,
   filtrerOccurrencesNouvelles,
@@ -123,5 +124,34 @@ describe("génération idempotente et conflits de séances", () => {
     expect(bornes.samediIso).toBe("2026-12-12");
     expect(bornes.dimancheIso).toBe("2026-12-13");
     expect(bornes.joursDates).toHaveLength(7);
+  });
+
+  it("borne la génération hebdomadaire à l'intervalle de l'année scolaire", () => {
+    expect(
+      calculerFenetreGenerationSemaine({
+        lundiIso: "2026-09-07",
+        dimancheIso: "2026-09-13",
+        anneeDebutIso: "2026-09-07",
+        anneeFinIso: "2027-06-30",
+      }),
+    ).toEqual({ debutIso: "2026-09-07", finIso: "2026-09-13" });
+
+    expect(
+      calculerFenetreGenerationSemaine({
+        lundiIso: "2026-08-31",
+        dimancheIso: "2026-09-06",
+        anneeDebutIso: "2026-09-07",
+        anneeFinIso: "2027-06-30",
+      }),
+    ).toBeNull();
+
+    expect(
+      calculerFenetreGenerationSemaine({
+        lundiIso: "2027-06-28",
+        dimancheIso: "2027-07-04",
+        anneeDebutIso: "2026-09-07",
+        anneeFinIso: "2027-06-30",
+      }),
+    ).toEqual({ debutIso: "2027-06-28", finIso: "2027-06-30" });
   });
 });

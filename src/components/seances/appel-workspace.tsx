@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { StatutPresence, StatutSeance } from "@prisma/client";
-import { ArrowLeft, CheckCheck, FileSpreadsheet, FileText, Save } from "lucide-react";
+import { ArrowLeft, CheckCheck, FileText, Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import { enregistrerAppelAction } from "@/actions/seances";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,7 @@ export function AppelWorkspace({
     id: string;
     matiereNom: string;
     classe: ClasseNom;
+    classeAffichee?: string;
     enseignantNomComplet: string;
     dateFr: string;
     heureDebut: string;
@@ -47,6 +48,7 @@ export function AppelWorkspace({
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
+  const [recherche, setRecherche] = useState("");
 
   const [etats, setEtats] = useState<
     Record<string, { statut: StatutPresence; motif: string }>
@@ -62,6 +64,22 @@ export function AppelWorkspace({
     const statuts = apprenants.map((a) => etats[a.id]?.statut ?? StatutPresence.PRESENT);
     return calculerTauxPresence(statuts);
   }, [apprenants, etats]);
+
+  const termeRecherche = recherche.trim().toLowerCase();
+  const apprenantsFiltres = useMemo(() => {
+    if (!termeRecherche) return apprenants;
+    return apprenants.filter((app) => {
+      const classe = (app.classeAffichee ?? app.classe).toLowerCase();
+      const nomComplet = `${app.nom} ${app.prenom}`.toLowerCase();
+      const prenomNom = `${app.prenom} ${app.nom}`.toLowerCase();
+      return (
+        app.id.toLowerCase().includes(termeRecherche) ||
+        nomComplet.includes(termeRecherche) ||
+        prenomNom.includes(termeRecherche) ||
+        classe.includes(termeRecherche)
+      );
+    });
+  }, [apprenants, termeRecherche]);
 
   function definirStatut(apprenantId: string, statut: StatutPresence) {
     setEtats((prev) => ({
@@ -125,7 +143,7 @@ export function AppelWorkspace({
           </Button>
           <div>
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              Appel — {seance.matiereNom} ({seance.classe})
+              Appel — {seance.matiereNom} ({seance.classeAffichee ?? seance.classe})
             </h1>
             <p className="text-sm text-muted-foreground">
               {seance.dateFr} · {seance.heureDebut} - {seance.heureFin}
@@ -135,15 +153,9 @@ export function AppelWorkspace({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild variant="outline" size="sm">
-            <a href={`/api/exports/presences?seanceId=${seance.id}&format=pdf`}>
+            <a href={`/api/exports/presences?seanceId=${seance.id}&mode=appel`}>
               <FileText className="h-4 w-4" />
-              Export PDF
-            </a>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <a href={`/api/exports/presences?seanceId=${seance.id}&format=xlsx`}>
-              <FileSpreadsheet className="h-4 w-4" />
-              Export Excel
+              Fiche d&apos;appel (PDF)
             </a>
           </Button>
           <Badge variant="secondary">{seance.statut}</Badge>
@@ -198,28 +210,48 @@ export function AppelWorkspace({
         </Card>
       ) : (
         <Card>
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>Liste d&apos;appel ({apprenants.length} apprenant(s))</CardTitle>
-              <CardDescription>
-                Appuyez sur le statut de chaque apprenant puis enregistrez.
-              </CardDescription>
-            </div>
-            {!lectureSeule && seance.statut !== StatutSeance.ANNULEE && (
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={marquerTousPresents}>
-                  <CheckCheck className="h-4 w-4" />
-                  Tous présents
-                </Button>
-                <Button type="button" size="sm" disabled={enCours} onClick={enregistrer}>
-                  <Save className="h-4 w-4" />
-                  {enCours ? "Enregistrement..." : "Enregistrer l'appel"}
-                </Button>
+          <CardHeader className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>
+                  Liste d&apos;appel ({apprenants.length} apprenant(s)
+                  {termeRecherche ? ` · ${apprenantsFiltres.length} affiché(s)` : ""})
+                </CardTitle>
+                <CardDescription>
+                  Appuyez sur le statut de chaque apprenant puis enregistrez.
+                </CardDescription>
               </div>
-            )}
+              {!lectureSeule && seance.statut !== StatutSeance.ANNULEE && (
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={marquerTousPresents}>
+                    <CheckCheck className="h-4 w-4" />
+                    Tous présents
+                  </Button>
+                  <Button type="button" size="sm" disabled={enCours} onClick={enregistrer}>
+                    <Save className="h-4 w-4" />
+                    {enCours ? "Enregistrement..." : "Enregistrer l'appel"}
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={recherche}
+                onChange={(e) => setRecherche(e.target.value)}
+                placeholder="Rechercher par ID, nom, prénom ou classe..."
+                aria-label="Rechercher un apprenant"
+                className="pl-9"
+              />
+            </div>
           </CardHeader>
           <CardContent className="divide-y p-0">
-            {apprenants.map((app) => {
+            {apprenantsFiltres.length === 0 ? (
+              <div className="p-6 text-center text-sm text-muted-foreground">
+                Aucun apprenant ne correspond à votre recherche.
+              </div>
+            ) : (
+              apprenantsFiltres.map((app) => {
               const courant = etats[app.id] ?? {
                 statut: StatutPresence.PRESENT,
                 motif: "",
@@ -297,7 +329,7 @@ export function AppelWorkspace({
                   </div>
                 </div>
               );
-            })}
+            }))}
           </CardContent>
         </Card>
       )}

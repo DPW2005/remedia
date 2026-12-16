@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import PdfPrinter from "pdfmake";
-import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import { APP_IDENTITY } from "@/lib/constants";
 import { formaterDateHeure } from "@/lib/dates";
 
@@ -35,6 +35,8 @@ function lireLogoBase64(): string | null {
   }
 }
 
+export type CellulePdf = string | { type: "checkbox" };
+
 /**
  * Génère un document PDF tabulaire aux couleurs du CRECK avec en-tête et pied de page Remedia.
  */
@@ -44,7 +46,7 @@ export async function genererTableauPdf(params: {
   orientation?: "portrait" | "landscape";
   entetes: string[];
   largeurs?: Array<string | number>;
-  lignes: Array<Array<string>>;
+  lignes: Array<Array<CellulePdf>>;
   resumeBas?: string[];
 }): Promise<Buffer> {
   const printer = creerPrinter();
@@ -72,14 +74,41 @@ export async function genererTableauPdf(params: {
         margin: [0, 0, 0, 10],
       };
 
-  const corpsTableau = [
-    params.entetes.map((h) => ({ text: h, style: "th" })),
-    ...params.lignes.map((row, idx) =>
-      row.map((val) => ({
-        text: val,
-        style: "td",
-        fillColor: idx % 2 === 1 ? "#f7faf8" : undefined,
-      })),
+  const corpsTableau: TableCell[][] = [
+    params.entetes.map((h): TableCell => ({ text: h, style: "th" })),
+    ...params.lignes.map((row, idx): TableCell[] =>
+      row.map((val): TableCell => {
+        const fillColor = idx % 2 === 1 ? "#f7faf8" : undefined;
+        if (typeof val !== "string") {
+          return {
+            columns: [
+              { width: "*", text: "" },
+              {
+                width: 11,
+                canvas: [
+                  {
+                    type: "rect",
+                    x: 0,
+                    y: 0,
+                    w: 11,
+                    h: 11,
+                    lineWidth: 1,
+                    lineColor: "#334155",
+                  },
+                ],
+              },
+              { width: "*", text: "" },
+            ],
+            margin: [2, 2.5, 2, 2.5],
+            fillColor,
+          };
+        }
+        return {
+          text: val,
+          style: "td",
+          fillColor,
+        };
+      }),
     ),
   ];
 

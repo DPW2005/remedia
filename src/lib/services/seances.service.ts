@@ -223,3 +223,21 @@ export function decalerDateIso(dateIso: string, deltaJours: number): string {
   d.setUTCDate(d.getUTCDate() + deltaJours);
   return formatDateIsoUtc(d);
 }
+
+/**
+ * Borne une fenêtre hebdomadaire [lundiIso, dimancheIso] à l'intervalle d'une année scolaire.
+ * Retourne `null` si la semaine est entièrement hors de l'année scolaire.
+ */
+export function calculerFenetreGenerationSemaine(params: {
+  lundiIso: string;
+  dimancheIso: string;
+  anneeDebutIso: string;
+  anneeFinIso: string;
+}): { debutIso: string; finIso: string } | null {
+  const debutIso =
+    params.lundiIso > params.anneeDebutIso ? params.lundiIso : params.anneeDebutIso;
+  const finIso =
+    params.dimancheIso < params.anneeFinIso ? params.dimancheIso : params.anneeFinIso;
+  if (debutIso > finIso) return null;
+  return { debutIso, finIso };
+}

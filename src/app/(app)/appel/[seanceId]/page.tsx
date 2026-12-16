@@ -71,6 +71,10 @@ export default async function AppelSeancePage({
           classeCours,
           seance.coursPlanifie.matiere.specialite,
         ),
+        classeAffichee: formaterClasseSpecialite(
+          classeCours,
+          seance.coursPlanifie.matiere.specialite,
+        ),
         enseignantNomComplet: `${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`,
         dateFr: formaterDate(seance.date),
         heureDebut: seance.heureDebut,

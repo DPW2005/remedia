@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const format = sp.get("format") === "xlsx" ? "xlsx" : "pdf";
+  const mode = sp.get("mode");
   const seanceId = sp.get("seanceId");
 
   if (seanceId) {
@@ -84,6 +85,32 @@ export async function GET(req: NextRequest) {
       orderBy: [{ nom: "asc" }, { prenom: "asc" }],
     });
 
+    const classeLibelle = formaterClasseSpecialite(
+      classeCours,
+      seance.coursPlanifie.matiere.specialite,
+    );
+    const sousTitre = `Séance du ${formaterDate(seance.date)} (${seance.heureDebut}-${seance.heureFin})${seance.salle ? ` · ${seance.salle}` : ""} · Enseignant : ${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`;
+
+    if (mode === "appel") {
+      const pdf = await genererTableauPdf({
+        titre: `Fiche d'appel en salle — ${seance.coursPlanifie.matiere.nom} (${classeLibelle})`,
+        sousTitre,
+        entetes: ["ID", "Noms et Prénoms", "Classe", "Case à cocher"],
+        largeurs: [82, "*", 75, 75],
+        lignes: apprenants.map((a) => [
+          a.id,
+          `${a.nom} ${a.prenom}`,
+          formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite),
+          { type: "checkbox" },
+        ]),
+        resumeBas: [
+          `Effectif total : ${apprenants.length}`,
+          "Signature enseignant : ________________________",
+        ],
+      });
+      return reponseFichier(pdf, "pdf", `remedia_fiche_appel_${seance.id}`);
+    }
+
     const presParApp = new Map(seance.presences.map((p) => [p.apprenantId, p]));
     const lignes = apprenants.map((a) => {
       const p = presParApp.get(a.id);
@@ -97,8 +124,7 @@ export async function GET(req: NextRequest) {
     });
 
     const resume = calculerTauxPresence(seance.presences.map((p) => p.statut));
-    const titre = `Liste de présence — ${seance.coursPlanifie.matiere.nom} (${formaterClasseSpecialite(classeCours, seance.coursPlanifie.matiere.specialite)})`;
-    const sousTitre = `Séance du ${formaterDate(seance.date)} (${seance.heureDebut}-${seance.heureFin}) · Enseignant : ${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`;
+    const titre = `Liste de présence — ${seance.coursPlanifie.matiere.nom} (${classeLibelle})`;
 
     if (format === "xlsx") {
       const buf = await genererClasseurExcel({
