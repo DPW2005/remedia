@@ -72,6 +72,22 @@ describe("validation administration et utilitaires de sécurité", () => {
       delai_retard_appel_heures: 24,
     });
     expect(invalideSessionDelai.success).toBe(false);
+
+    const invalideDriveRedirect = parametresGenerauxSchema.safeParse({
+      seuil_admission: 10,
+      jours_cours: [1],
+      nom_commission: "CCRN",
+      nom_organisation: "CRECK",
+      conservation_logs_jours: 180,
+      conservation_corbeille_jours: 30,
+      logs_lignes_defaut: 100,
+      max_echecs_connexion: 5,
+      duree_verrouillage_minutes: 15,
+      delai_revocation_session_minutes: 120,
+      delai_retard_appel_heures: 24,
+      drive_redirect_uri: "ftp://invalid-uri",
+    });
+    expect(invalideDriveRedirect.success).toBe(false);
   });
 
   it("résume proprement un User-Agent", () => {

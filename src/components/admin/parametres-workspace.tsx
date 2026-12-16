@@ -1,23 +1,27 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Save, Upload } from "lucide-react";
+import { Cloud, Copy, ExternalLink, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { enregistrerParametresAction, televerserLogoAction } from "@/actions/admin";
 import { RemediaLogo } from "@/components/brand/remedia-logo";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { JOURS_SEMAINE } from "@/lib/constants";
-import type { ParametresApplication } from "@/lib/parametres";
+import type { ParametresClient } from "@/lib/parametres";
 
 export function ParametresWorkspace({
   init,
+  callbackUriDefaut,
   estVercel,
 }: {
-  init: ParametresApplication;
+  init: ParametresClient;
+  callbackUriDefaut: string;
   estVercel: boolean;
 }) {
   const router = useRouter();
@@ -40,12 +44,27 @@ export function ParametresWorkspace({
     String(init.delai_revocation_session_minutes),
   );
   const [delaiAppel, setDelaiAppel] = useState(String(init.delai_retard_appel_heures));
+  const [driveActif, setDriveActif] = useState(init.drive_actif);
+  const [driveClientId, setDriveClientId] = useState(init.drive_client_id);
+  const [driveClientSecret, setDriveClientSecret] = useState("");
+  const [reinitDriveSecret, setReinitDriveSecret] = useState(false);
+  const [driveFolderName, setDriveFolderName] = useState(init.drive_folder_name);
+  const [driveFolderId, setDriveFolderId] = useState(init.drive_folder_id);
+  const [driveRedirectUri, setDriveRedirectUri] = useState(init.drive_redirect_uri);
   const [erreur, setErreur] = useState<string | null>(null);
 
   function toggleJour(num: number) {
     setJoursCours((prev) =>
       prev.includes(num) ? prev.filter((j) => j !== num) : [...prev, num].sort(),
     );
+  }
+
+  function copierCallbackUri() {
+    const uri = driveRedirectUri.trim() || callbackUriDefaut;
+    navigator.clipboard
+      ?.writeText(uri)
+      .then(() => toast.success("URI de redirection copiée dans le presse-papier."))
+      .catch(() => toast.error("Copie impossible dans ce navigateur."));
   }
 
   function soumettreParametres(e: React.FormEvent) {
@@ -64,11 +83,20 @@ export function ParametresWorkspace({
         duree_verrouillage_minutes: Number(dureeVerrou),
         delai_revocation_session_minutes: Number(delaiRevocationSession),
         delai_retard_appel_heures: Number(delaiAppel),
+        drive_actif: driveActif,
+        drive_client_id: driveClientId,
+        drive_client_secret: driveClientSecret || undefined,
+        reinitialiser_drive_secret: reinitDriveSecret,
+        drive_folder_name: driveFolderName,
+        drive_folder_id: driveFolderId,
+        drive_redirect_uri: driveRedirectUri,
       });
       if (!res.ok) {
         setErreur(res.erreur ?? "Enregistrement impossible.");
         return;
       }
+      setDriveClientSecret("");
+      setReinitDriveSecret(false);
       toast.success(res.message);
       router.refresh();
     });
@@ -277,6 +305,143 @@ export function ParametresWorkspace({
                   </label>
                 ))}
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card id="google-drive">
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Cloud className="h-5 w-5 text-primary" />
+                Connexion Google Drive (Sauvegardes)
+              </CardTitle>
+              <CardDescription>
+                Identifiants OAuth 2.0 pour sauvegarder les dumps manuels et automatiques dans
+                Google Drive dès qu&apos;une connexion internet est disponible.
+              </CardDescription>
+            </div>
+            <Badge variant={init.drive_lie ? "success" : "secondary"}>
+              {init.drive_lie
+                ? `Lié : ${init.drive_compte_email || "Compte Google"}`
+                : "Compte non lié"}
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={driveActif}
+                onChange={(e) => setDriveActif(e.target.checked)}
+                className="h-4 w-4 accent-primary"
+              />
+              Activer la synchronisation vers Google Drive lors des sauvegardes
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="p-drive-cid">ID client OAuth Google</Label>
+                <Input
+                  id="p-drive-cid"
+                  value={driveClientId}
+                  onChange={(e) => setDriveClientId(e.target.value)}
+                  placeholder="xxxxxx.apps.googleusercontent.com"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="p-drive-csec">Secret client OAuth Google</Label>
+                <Input
+                  id="p-drive-csec"
+                  type="password"
+                  autoComplete="new-password"
+                  value={driveClientSecret}
+                  onChange={(e) => {
+                    setDriveClientSecret(e.target.value);
+                    if (e.target.value) setReinitDriveSecret(false);
+                  }}
+                  placeholder={
+                    init.drive_client_secret_configure && !reinitDriveSecret
+                      ? "Configuré (laisser vide pour conserver)"
+                      : "GOCSPX-..."
+                  }
+                />
+                {init.drive_client_secret_configure && (
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={reinitDriveSecret}
+                      onChange={(e) => {
+                        setReinitDriveSecret(e.target.checked);
+                        if (e.target.checked) setDriveClientSecret("");
+                      }}
+                      className="h-3.5 w-3.5 accent-primary"
+                    />
+                    Effacer le secret enregistré et délier le compte
+                  </label>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="p-drive-fname">Nom du dossier Google Drive</Label>
+                <Input
+                  id="p-drive-fname"
+                  value={driveFolderName}
+                  onChange={(e) => setDriveFolderName(e.target.value)}
+                  placeholder="Remedia Backups"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Créé automatiquement dans « Mon Drive » si aucun ID de dossier n&apos;est fixé.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="p-drive-fid">ID ou lien du dossier cible (optionnel)</Label>
+                <Input
+                  id="p-drive-fid"
+                  value={driveFolderId}
+                  onChange={(e) => setDriveFolderId(e.target.value)}
+                  placeholder="Ex. 1AbC... ou https://drive.google.com/drive/folders/..."
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="p-drive-redir">
+                  URI de redirection OAuth autorisée (laisser vide par défaut)
+                </Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="p-drive-redir"
+                    value={driveRedirectUri}
+                    onChange={(e) => setDriveRedirectUri(e.target.value)}
+                    placeholder={callbackUriDefaut}
+                  />
+                  <Button type="button" variant="outline" size="sm" onClick={copierCallbackUri}>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copier l&apos;URI
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  À ajouter dans Google Cloud Console → Identifiants OAuth 2.0 → URI de redirection
+                  autorisés :{" "}
+                  <code className="rounded bg-muted px-1 py-0.5">
+                    {driveRedirectUri.trim() || callbackUriDefaut}
+                  </code>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                Une fois les identifiants enregistrés ici, finalisez l&apos;autorisation du compte
+                Google dans <strong>Administration → Sauvegardes</strong>.
+              </p>
+              <Button asChild type="button" variant="outline" size="sm" className="shrink-0">
+                <Link href="/admin/sauvegardes">
+                  Aller à Sauvegardes
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
             </div>
           </CardContent>
         </Card>

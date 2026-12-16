@@ -14,6 +14,14 @@ export const PARAMETRES_DEFAUT = {
   duree_verrouillage_minutes: 15,
   delai_revocation_session_minutes: 120,
   delai_retard_appel_heures: 24,
+  drive_actif: false,
+  drive_client_id: "",
+  drive_client_secret: "",
+  drive_refresh_token: "",
+  drive_compte_email: "",
+  drive_folder_id: "",
+  drive_folder_name: "Remedia Backups",
+  drive_redirect_uri: "",
 } as const;
 
 export type CleParametre = keyof typeof PARAMETRES_DEFAUT;
@@ -30,6 +38,40 @@ export interface ParametresApplication {
   duree_verrouillage_minutes: number;
   delai_revocation_session_minutes: number;
   delai_retard_appel_heures: number;
+  drive_actif: boolean;
+  drive_client_id: string;
+  drive_client_secret: string;
+  drive_refresh_token: string;
+  drive_compte_email: string;
+  drive_folder_id: string;
+  drive_folder_name: string;
+  drive_redirect_uri: string;
+}
+
+/**
+ * Sous-ensemble sûr des paramètres destiné aux composants clients (aucun secret OAuth exposé).
+ */
+export type ParametresClient = Omit<
+  ParametresApplication,
+  "drive_client_secret" | "drive_refresh_token"
+> & {
+  drive_client_secret_configure: boolean;
+  drive_lie: boolean;
+};
+
+export function masquerParametresPourClient(
+  parametres: ParametresApplication,
+): ParametresClient {
+  const {
+    drive_client_secret: secret,
+    drive_refresh_token: refreshToken,
+    ...rest
+  } = parametres;
+  return {
+    ...rest,
+    drive_client_secret_configure: Boolean(secret.trim()),
+    drive_lie: Boolean(refreshToken.trim()),
+  };
 }
 
 export function serialiserParametre(valeur: unknown): { valeur: string; type: TypeParametre } {
@@ -48,6 +90,12 @@ export async function getParametres(): Promise<ParametresApplication> {
     if (!row) return fallback;
     const n = Number(row.valeur);
     return Number.isFinite(n) ? n : fallback;
+  };
+
+  const lireBooleen = (cle: CleParametre, fallback: boolean): boolean => {
+    const row = carte.get(cle);
+    if (!row) return fallback;
+    return row.valeur === "true";
   };
 
   const lireChaine = (cle: CleParametre, fallback: string): string => {
@@ -80,5 +128,13 @@ export async function getParametres(): Promise<ParametresApplication> {
       PARAMETRES_DEFAUT.delai_revocation_session_minutes,
     ),
     delai_retard_appel_heures: lireNombre("delai_retard_appel_heures", PARAMETRES_DEFAUT.delai_retard_appel_heures),
+    drive_actif: lireBooleen("drive_actif", PARAMETRES_DEFAUT.drive_actif),
+    drive_client_id: lireChaine("drive_client_id", PARAMETRES_DEFAUT.drive_client_id),
+    drive_client_secret: lireChaine("drive_client_secret", PARAMETRES_DEFAUT.drive_client_secret),
+    drive_refresh_token: lireChaine("drive_refresh_token", PARAMETRES_DEFAUT.drive_refresh_token),
+    drive_compte_email: lireChaine("drive_compte_email", PARAMETRES_DEFAUT.drive_compte_email),
+    drive_folder_id: lireChaine("drive_folder_id", PARAMETRES_DEFAUT.drive_folder_id),
+    drive_folder_name: lireChaine("drive_folder_name", PARAMETRES_DEFAUT.drive_folder_name),
+    drive_redirect_uri: lireChaine("drive_redirect_uri", PARAMETRES_DEFAUT.drive_redirect_uri),
   };
 }

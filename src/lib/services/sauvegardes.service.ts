@@ -7,7 +7,9 @@ import {
   EtatSyncDrive,
   TypeSauvegarde,
 } from "@prisma/client";
+import { getParametres } from "@/lib/parametres";
 import { prisma } from "@/lib/prisma";
+import { televerserFichierVersDrive } from "./google-drive.service";
 
 const execFileAsync = promisify(execFile);
 
@@ -39,35 +41,143 @@ function nettoyerDatabaseUrlPourPg(url: string): string {
   return u.toString();
 }
 
+export function getEtatConfigRclone(): { actif: boolean; remote: string | null } {
+  const remote = process.env.RCLONE_REMOTE?.trim() || null;
+  const rcloneConfig = process.env.RCLONE_CONFIG || "/config/rclone/rclone.conf";
+  const actif = Boolean(remote && fs.existsSync(/*turbopackIgnore: true*/ rcloneConfig));
+  return { actif, remote };
+}
+
 async function synchroniserDriveSiPossible(cheminFichier: string): Promise<{
   etatDrive: EtatSyncDrive;
   detail: string;
 }> {
-  const remote = process.env.RCLONE_REMOTE;
-  const rcloneConfig = process.env.RCLONE_CONFIG || "/config/rclone/rclone.conf";
-  if (!remote || !fs.existsSync(/*turbopackIgnore: true*/ rcloneConfig)) {
-    return {
-      etatDrive: EtatSyncDrive.EN_ATTENTE,
-      detail: "Synchronisation Drive en attente (rclone non configuré ou hors ligne).",
-    };
+  const nomFichier = path.basename(cheminFichier);
+  const parametres = await getParametres();
+
+  // 1. Priorité à la liaison native Google Drive OAuth (Administration > Paramètres & Sauvegardes)
+  if (
+    parametres.drive_actif &&
+    parametres.drive_client_id.trim() &&
+    parametres.drive_client_secret.trim() &&
+    parametres.drive_refresh_token.trim()
+  ) {
+    try {
+      const res = await televerserFichierVersDrive({
+        cheminFichier,
+        nomFichier,
+        clientId: parametres.drive_client_id,
+        clientSecret: parametres.drive_client_secret,
+        refreshToken: parametres.drive_refresh_token,
+        folderId: parametres.drive_folder_id,
+        folderName: parametres.drive_folder_name,
+      });
+      return {
+        etatDrive: EtatSyncDrive.SYNCHRONISEE,
+        detail: res.folderName
+          ? `Synchronisée sur Google Drive (dossier « ${res.folderName} »).`
+          : "Synchronisée sur Google Drive (Mon Drive).",
+      };
+    } catch (err) {
+      return {
+        etatDrive: EtatSyncDrive.EN_ATTENTE,
+        detail: `Hors ligne ou erreur Google Drive (${err instanceof Error ? err.message : "réseau indisponible"}).`,
+      };
+    }
   }
 
-  try {
-    await execFileAsync(
-      "rclone",
-      ["copy", cheminFichier, remote, "--config", rcloneConfig, "--contimeout", "5s"],
-      { timeout: 60_000 },
-    );
-    return {
-      etatDrive: EtatSyncDrive.SYNCHRONISEE,
-      detail: `Synchronisée vers ${remote}.`,
-    };
-  } catch (err) {
-    return {
-      etatDrive: EtatSyncDrive.EN_ATTENTE,
-      detail: `Hors ligne ou erreur Drive (${err instanceof Error ? err.message : "réseau indisponible"}).`,
-    };
+  // 2. Fallback éventuel via rclone si monté dans Docker
+  const remote = process.env.RCLONE_REMOTE;
+  const rcloneConfig = process.env.RCLONE_CONFIG || "/config/rclone/rclone.conf";
+  if (remote && fs.existsSync(/*turbopackIgnore: true*/ rcloneConfig)) {
+    try {
+      await execFileAsync(
+        "rclone",
+        ["copy", cheminFichier, remote, "--config", rcloneConfig, "--contimeout", "5s"],
+        { timeout: 60_000 },
+      );
+      return {
+        etatDrive: EtatSyncDrive.SYNCHRONISEE,
+        detail: `Synchronisée vers ${remote} (rclone).`,
+      };
+    } catch (err) {
+      return {
+        etatDrive: EtatSyncDrive.EN_ATTENTE,
+        detail: `Hors ligne ou erreur rclone (${err instanceof Error ? err.message : "réseau indisponible"}).`,
+      };
+    }
   }
+
+  return {
+    etatDrive: EtatSyncDrive.EN_ATTENTE,
+    detail:
+      "Synchronisation Drive en attente : configurez et liez Google Drive dans Paramètres / Sauvegardes.",
+  };
+}
+
+/**
+ * Tente de téléverser vers Google Drive toutes les sauvegardes locales restées EN_ATTENTE ou en ECHEC.
+ */
+export async function synchroniserSauvegardesEnAttente(): Promise<{
+  totalATraiter: number;
+  synchronisees: number;
+  restantes: number;
+  dernierMessage: string | null;
+}> {
+  if (estModeVercel()) {
+    throw new Error("Synchronisation Drive désactivée dans l'environnement Vercel.");
+  }
+
+  const candidates = await prisma.sauvegarde.findMany({
+    where: {
+      etatLocal: EtatSauvegardeLocal.OK,
+      etatDrive: { in: [EtatSyncDrive.EN_ATTENTE, EtatSyncDrive.ECHEC] },
+    },
+    orderBy: { dateHeure: "asc" },
+  });
+
+  let synchronisees = 0;
+  let dernierMessage: string | null = null;
+
+  for (const s of candidates) {
+    const chemin = path.join(
+      /*turbopackIgnore: true*/ DOSSIER_SAUVEGARDES,
+      path.basename(s.nomFichier),
+    );
+    if (!fs.existsSync(/*turbopackIgnore: true*/ chemin)) {
+      await prisma.sauvegarde.update({
+        where: { id: s.id },
+        data: {
+          etatDrive: EtatSyncDrive.ECHEC,
+          message: "Fichier local expiré (supprimé par rotation avant synchronisation Drive).",
+        },
+      });
+      continue;
+    }
+
+    const sync = await synchroniserDriveSiPossible(chemin);
+    dernierMessage = sync.detail;
+    await prisma.sauvegarde.update({
+      where: { id: s.id },
+      data: {
+        etatDrive: sync.etatDrive,
+        message: sync.detail,
+      },
+    });
+    if (sync.etatDrive === EtatSyncDrive.SYNCHRONISEE) {
+      synchronisees += 1;
+    } else {
+      // Éviter de multiplier les appels si la connexion internet est toujours indisponible
+      break;
+    }
+  }
+
+  return {
+    totalATraiter: candidates.length,
+    synchronisees,
+    restantes: Math.max(0, candidates.length - synchronisees),
+    dernierMessage,
+  };
 }
 
 function appliquerRotationSauvegardes() {
@@ -131,6 +241,11 @@ export async function executerSauvegardeLocale(type: TypeSauvegarde) {
         message: sync.detail,
       },
     });
+
+    if (sync.etatDrive === EtatSyncDrive.SYNCHRONISEE) {
+      // Rattraper automatiquement les anciennes sauvegardes locales restées EN_ATTENTE
+      await synchroniserSauvegardesEnAttente().catch(() => undefined);
+    }
 
     return enreg;
   } catch (err) {

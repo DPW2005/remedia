@@ -61,4 +61,18 @@ export const parametresGenerauxSchema = z.object({
     .min(5, "Délai minimum : 5 minutes.")
     .max(43200, "Délai maximum : 43 200 minutes (30 jours)."),
   delai_retard_appel_heures: z.coerce.number().int().min(1).max(720),
+  drive_actif: z.boolean().default(false),
+  drive_client_id: z.string().trim().max(300).default(""),
+  drive_client_secret: z.string().trim().max(300).optional(),
+  reinitialiser_drive_secret: z.boolean().optional().default(false),
+  drive_folder_id: z.string().trim().max(300).default(""),
+  drive_folder_name: z.string().trim().max(120).default("Remedia Backups"),
+  drive_redirect_uri: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((v) => v === "" || /^https?:\/\/.+/.test(v), {
+      message: "L'URI de redirection OAuth doit commencer par http:// ou https://.",
+    })
+    .default(""),
 });

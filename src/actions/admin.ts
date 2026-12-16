@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { enregistrerLog } from "@/lib/audit";
 import { exigerPermissionServeur } from "@/lib/auth-server";
-import { serialiserParametre } from "@/lib/parametres";
+import { getParametres, serialiserParametre } from "@/lib/parametres";
 import { prisma } from "@/lib/prisma";
 import { purgerLogsExpires } from "@/lib/services/maintenance.service";
 import {
@@ -279,9 +279,33 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
       return { ok: false, erreur: parsed.error.issues[0]?.message ?? "Paramètres invalides." };
     }
 
-    const entries = Object.entries(parsed.data);
+    const {
+      drive_client_secret: nouveauSecret,
+      reinitialiser_drive_secret: reinitSecret,
+      ...autresChamps
+    } = parsed.data;
+
+    const existants = await getParametres();
+    const clientIdModifie =
+      autresChamps.drive_client_id.trim() !== existants.drive_client_id.trim();
+
+    const aEnregistrer: Array<[string, unknown]> = Object.entries(autresChamps);
+
+    if (reinitSecret) {
+      aEnregistrer.push(["drive_client_secret", ""]);
+      aEnregistrer.push(["drive_refresh_token", ""]);
+      aEnregistrer.push(["drive_compte_email", ""]);
+    } else if (nouveauSecret && nouveauSecret.trim().length > 0) {
+      aEnregistrer.push(["drive_client_secret", nouveauSecret.trim()]);
+    }
+
+    if (clientIdModifie) {
+      aEnregistrer.push(["drive_refresh_token", ""]);
+      aEnregistrer.push(["drive_compte_email", ""]);
+    }
+
     await prisma.$transaction([
-      ...entries.map(([cle, val]) => {
+      ...aEnregistrer.map(([cle, val]) => {
         const ser = serialiserParametre(val);
         return prisma.parametre.upsert({
           where: { cle },
@@ -300,6 +324,7 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
 
     revalidatePath("/", "layout");
     revalidatePath("/admin/parametres");
+    revalidatePath("/admin/sauvegardes");
     return { ok: true, message: "Paramètres enregistrés." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
