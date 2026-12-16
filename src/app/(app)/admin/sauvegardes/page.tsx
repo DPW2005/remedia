@@ -5,6 +5,7 @@ import { formaterDateHeure } from "@/lib/dates";
 import { getParametres } from "@/lib/parametres";
 import { aPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { aAccesCompletDrive } from "@/lib/services/google-drive.service";
 import {
   estModeVercel,
   getEtatConfigRclone,
@@ -61,6 +62,7 @@ export default async function AdminSauvegardesPage({
           parametres.drive_client_id.trim() && parametres.drive_client_secret.trim(),
         ),
         lie: Boolean(parametres.drive_refresh_token.trim()),
+        autorisationComplete: aAccesCompletDrive(parametres.drive_scope),
         compteEmail: parametres.drive_compte_email || null,
         dossierNom: parametres.drive_folder_name || "Remedia Backups",
         dossierId: parametres.drive_folder_id || null,

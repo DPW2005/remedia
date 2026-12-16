@@ -67,6 +67,7 @@ export interface DriveConfigClient {
   actif: boolean;
   clientConfigure: boolean;
   lie: boolean;
+  autorisationComplete: boolean;
   compteEmail: string | null;
   dossierNom: string;
   dossierId: string | null;
@@ -269,6 +270,31 @@ export function SauvegardesWorkspace({
         </CardHeader>
 
         <CardContent className="space-y-4">
+          {peutGerer &&
+            !estVercel &&
+            driveConfig.lie &&
+            driveConfig.dossierId &&
+            !driveConfig.autorisationComplete && (
+              <div className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <p>
+                    <strong>Mise à jour d&apos;autorisation requise :</strong> le jeton Google Drive
+                    actuel utilise l&apos;ancien accès limité (<code>drive.file</code>) et ne voit
+                    pas le dossier cible renseigné manuellement. Cliquez sur{" "}
+                    <strong>Mettre à jour l&apos;autorisation Google Drive</strong> (ou videz
+                    l&apos;ID de dossier dans Paramètres).
+                  </p>
+                </div>
+                <Button asChild size="sm" className="shrink-0">
+                  <a href="/api/admin/drive/connect">
+                    <Link2 className="h-4 w-4" />
+                    Mettre à jour l&apos;autorisation
+                  </a>
+                </Button>
+              </div>
+            )}
+
           {peutGerer && !estVercel && (
             <div className="flex flex-wrap gap-2">
               {driveConfig.clientConfigure && !driveConfig.lie && (

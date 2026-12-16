@@ -44,6 +44,8 @@ Ce guide est rédigé pour un membre de la **COMTI** qui déploie ou reprend **R
    - `POSTGRES_USER` : `remedia`
    - `POSTGRES_PASSWORD` : mot de passe fort généré (sans caractères spéciaux cassant les URL comme `@`, `:`, `/`, `?`)
    - `POSTGRES_DB` : `remedia`
+   - `DB_PORT` : `5433` (port PostgreSQL exposé localement sur `127.0.0.1` pour DBeaver / pgAdmin / `psql` — protocole PostgreSQL, **non ouvrable directement dans un navigateur**)
+   - `DB_UI_PORT` : `8080` (port local de l'interface web Adminer pour visualiser la base dans le navigateur sur `http://127.0.0.1:8080`)
    - `AUTH_SECRET` : secret aléatoire de 32+ caractères généré ci-dessus
    - `APP_HOST` : **adresse IP fixe du poste Windows** sur le réseau local (ex. `192.168.1.50`) ou nom local (ex. `remedia.local`)
    - `APP_PORT` : `3000` (port HTTP exposé sur le poste hôte)
@@ -53,7 +55,8 @@ Ce guide est rédigé pour un membre de la **COMTI** qui déploie ou reprend **R
    - `TZ` : `Africa/Douala`
    - `SEED_ADMIN_IDENTIFIANT` / `SEED_ADMIN_PASSWORD` / `SEED_ADMIN_NOM` / `SEED_ADMIN_PRENOM` : identifiants initiaux du premier administrateur
    - `BACKUP_RETENTION_COUNT` : `14` (nombre de sauvegardes locales conservées)
-   - `RCLONE_REMOTE` : `gdrive:remedia-backups` (voir chapitre 7)
+   - `GOOGLE_DRIVE_ACTIF`, `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN`, `GOOGLE_DRIVE_COMPTE_EMAIL`, `GOOGLE_DRIVE_FOLDER_NAME`, `GOOGLE_DRIVE_FOLDER_ID`, `GOOGLE_DRIVE_REDIRECT_URI`, `GOOGLE_DRIVE_SCOPE` : variables optionnelles de pré-configuration Google Drive OAuth 2.0 (également modifiables directement dans **Administration → Paramètres**)
+   - `RCLONE_REMOTE` : optionnel (ex. `gdrive:remedia-backups`) — uniquement nécessaire si vous utilisez la méthode avancée `rclone` au lieu de la liaison native Google Drive décrite au chapitre 7
 
 ---
 
@@ -115,28 +118,58 @@ Assurez-vous que le profil réseau Windows est réglé sur **Privé** (et non Pu
 
 ---
 
-## 7. Sauvegardes automatiques, Google Drive (`rclone`) et restauration
+## 7. Sauvegardes automatiques, Google Drive et restauration
 
 ### Sauvegarde automatique locale
 
 - Chaque nuit à **02h00** (et à la demande via **Administration → Sauvegardes**), `remedia-app` exécute un `pg_dump` compressé nommé `remedia_AAAA-MM-JJ_HHMM.dump` dans le volume `remedia_backups` (`/backups`) et conserve les `BACKUP_RETENTION_COUNT` (14) dernières sauvegardes.
 
-### Configuration unique de `rclone` pour Google Drive
+### Méthode recommandée : Liaison native Google Drive (OAuth 2.0 dans l'interface)
+
+Cette méthode permet de connecter le compte Google Drive du CRECK directement depuis l'interface d'administration, sans passer par la ligne de commande, avec reprise automatique dès que la connexion internet revient.
+
+1. **Préparer les identifiants OAuth dans Google Cloud Console** (une seule fois, avec internet) :
+   - Ouvrez [Google Cloud Console](https://console.cloud.google.com/) avec le compte Google choisi pour stocker les sauvegardes (ou un compte COMTI).
+   - Créez un projet (ex. `Remedia-Backups`) puis activez l'**API Google Drive** (*API et services → Bibliothèque → Google Drive API → Activer*).
+   - Configurez l'**Écran de consentement OAuth** (*Type : Externe*). Tant que l'application reste en mode *Test*, ajoutez l'adresse Gmail qui recevra les sauvegardes dans **Utilisateurs test**.
+   - Dans **Identifiants → Créer des identifiants → ID client OAuth**, choisissez **Application Web**.
+   - Dans **URI de redirection autorisés**, ajoutez l'adresse de callback affichée dans Remedia (**Administration → Paramètres → Connexion Google Drive**), par exemple :
+     `http://localhost:3000/api/admin/drive/callback`
+     > **Remarque Google OAuth en réseau local** : Google accepte `http://localhost:3000/...` en HTTP sans domaine HTTPS. Effectuez donc l'étape de liaison depuis le navigateur ouvert directement sur le poste serveur Windows via `http://localhost:3000/admin/sauvegardes` (ou utilisez une URL HTTPS si un nom de domaine/reverse proxy est en place).
+   - Copiez l'**ID client** et le **Secret client** générés.
+
+2. **Configurer les paramètres dans Remedia (`Administration → Paramètres`)** :
+   - Connectez-vous en tant qu'`ADMIN` et ouvrez **Administration → Paramètres → Connexion Google Drive (Sauvegardes)**.
+   - Cochez **Activer la synchronisation vers Google Drive lors des sauvegardes**.
+   - Renseignez :
+     - **ID client OAuth Google** et **Secret client OAuth Google** ;
+     - **Nom du dossier Google Drive** (par défaut `Remedia Backups` — créé automatiquement s'il n'existe pas encore) ou l'**ID / lien du dossier cible** (optionnel) ;
+     - **URI de redirection OAuth autorisée** (laisser vide par défaut si vous vous connectez via `http://localhost:3000`, ou saisir explicitement `http://localhost:3000/api/admin/drive/callback`).
+   - Cliquez sur **Enregistrer les paramètres**.
+
+3. **Lier et tester le compte (`Administration → Sauvegardes`)** :
+   - Ouvrez **Administration → Sauvegardes** (depuis `http://localhost:3000` si votre URI de redirection utilise `localhost`).
+   - Cliquez sur **Lier le compte Google Drive** et validez toutes les autorisations Google Drive sur l'écran de consentement (nécessaire si vous avez saisi un ID de dossier créé manuellement dans Drive). Remedia enregistre un jeton permanent hors ligne (`refresh_token`) et affiche l'e-mail du compte connecté.
+   - Cliquez sur **Tester la connexion** pour vérifier l'accès au dossier cible.
+
+4. **Fonctionnement en ligne et hors ligne** :
+   - À chaque sauvegarde **manuelle** ou **automatique** (02h00), si internet est disponible, le fichier `.dump` est téléversé vers Google Drive (`SYNCHRONISEE`).
+   - En cas de coupure internet, la sauvegarde locale est tout de même créée et enregistrée avec l'état `EN_ATTENTE`. Dès que la connexion revient, cliquez sur **Synchroniser en attente** dans **Administration → Sauvegardes** (ou attendez la prochaine sauvegarde réussie, qui rattrape automatiquement les fichiers restés en attente).
+
+### Méthode alternative (avancée) : `rclone` dans Docker
+
+Si vous préférez ne pas créer d'application OAuth Web dans Google Cloud Console, vous pouvez utiliser `rclone` en secours (utilisé automatiquement si Google Drive OAuth n'est pas configuré dans Paramètres) :
 
 1. Sur le PC Windows (avec accès temporaire à internet), lancez un conteneur `rclone` interactif lié au volume `remedia_rclone` :
    ```powershell
    docker run --rm -it -v remedia_rclone:/config/rclone rclone/rclone config
    ```
-2. Suivez l'assistant :
-   - `n` (New remote) → nom : `gdrive`
-   - Type : `drive` (Google Drive)
-   - Laissez `client_id` / `client_secret` vides (ou vos propres identifiants OAuth), scope `drive.file` ou `drive`
-   - Authentifiez-vous dans le navigateur avec le compte Google de sauvegarde du CRECK.
-3. Vérifiez que le fichier existe et testez :
+2. Suivez l'assistant : `n` → nom `gdrive` → type `drive` → authentifiez-vous dans le navigateur.
+3. Vérifiez dans `remedia-app` :
    ```powershell
    docker exec remedia-app rclone lsd gdrive: --config /config/rclone/rclone.conf
    ```
-4. Vérifiez que `RCLONE_REMOTE="gdrive:remedia-backups"` est bien défini dans `.env`. À chaque sauvegarde, si internet est présent, le dump est copié vers Drive ; sinon l'état reste `EN_ATTENTE` sans bloquer la sauvegarde locale.
+4. Renseignez `RCLONE_REMOTE="gdrive:remedia-backups"` dans `.env` et redémarrez (`docker compose up -d remedia-app`).
 
 ### Test de restauration complet sur une machine vierge
 
@@ -206,7 +239,8 @@ docker exec -it remedia-app /app/scripts/restore.sh /backups/<fichier_avant_maj>
 | Application inaccessible depuis un téléphone | Pare-feu Windows ou mauvaise IP `APP_HOST` | Ouvrir le port TCP `3000` en profil **Privé** ; vérifier `ipconfig`, `APP_HOST` et `http://<APP_HOST>:3000` |
 | Déconnexion immédiate juste après la page de connexion | `COOKIE_SECURE` resté à `true` en HTTP | Vérifier `COOKIE_SECURE="false"` et `AUTH_URL="http://<APP_HOST>:3000"` dans `.env`, puis relancer `docker compose up -d remedia-app` |
 | `remedia-db` ne démarre pas | Port/volume verrouillé ou `POSTGRES_PASSWORD` modifié après init | Vérifier `docker compose logs remedia-db` ; ne pas changer `POSTGRES_PASSWORD` dans `.env` sans `ALTER USER` en base |
-| Sauvegarde en échec | Disque plein ou `rclone.conf` expiré | Vérifier l'espace disque via `healthcheck-install.ps1` ; ré-authentifier `rclone` si erreur Drive |
+| Sauvegarde ou synchronisation Drive en échec | Disque plein, internet coupé, jeton OAuth révoqué ou `rclone.conf` expiré | Vérifier l'espace disque via `healthcheck-install.ps1` ; si OAuth utilisé, cliquer sur **Tester la connexion** / **Changer de compte** dans `/admin/sauvegardes` ; si `rclone` utilisé, ré-authentifier `rclone` |
+| Erreur `redirect_uri_mismatch` lors de la liaison Google Drive | L'URI utilisée par le navigateur ne correspond pas à Google Cloud Console | Ouvrir Remedia via `http://localhost:3000/admin/sauvegardes` et copier exactement l'URI affichée dans **Paramètres → Connexion Google Drive** dans Google Cloud Console |
 | Mot de passe administrateur perdu | Compte verrouillé ou mot de passe oublié | Réinitialiser via `docker exec -it remedia-app /opt/remedia-tools/node_modules/.bin/tsx -e "..."` ou demander à un autre `ADMIN` de réinitialiser dans `/admin/utilisateurs` |
 
 ---
@@ -229,7 +263,7 @@ Pour déployer une version de démonstration en ligne sur Vercel :
    npx prisma migrate deploy
    npm run prisma:seed
    ```
-5. **Limites sur Vercel** : les sauvegardes locales (`pg_dump`), la synchronisation `rclone` et la mise à jour du logo par téléversement sont automatiquement désactivées (message explicite affiché).
+5. **Limites sur Vercel** : les sauvegardes locales (`pg_dump`), la synchronisation Google Drive (OAuth et `rclone`) et la mise à jour du logo par téléversement sont automatiquement désactivées (message explicite affiché).
 
 ---
 
@@ -240,7 +274,7 @@ Pour déployer une version de démonstration en ligne sur Vercel :
 - [ ] **Comptes applicatifs** : identifiants `ADMIN` principaux et coordonnées des responsables CCRN.
 - [ ] **Secrets et emplacement** : fichier `.env` du poste serveur Windows (et copie chiffrée sur support hors ligne sécurisé du bureau COMTI).
 - [ ] **Dépôt GitHub privé `remedia`** : transfert des droits d'administration/collaborateurs GitHub aux nouveaux membres COMTI et révocation des anciens accès.
-- [ ] **Compte Google Drive de sauvegarde** : identifiants du compte portant `gdrive:remedia-backups` et vérification de `rclone.conf`.
+- [ ] **Compte Google Drive de sauvegarde** : accès au compte Google cible, identifiants OAuth Google Cloud (ID client / Secret client configurés dans **Administration → Paramètres**) et/ou vérification de `rclone.conf` ; contrôle d'une sauvegarde récente à l'état `SYNCHRONISEE`.
 - [ ] **Matériel & réseau** : poste hôte Windows, identifiants de session Windows, IP réservée sur le routeur (`APP_HOST`).
 - [ ] **Calendrier annuel** :
   - *Fin d'année (juin/juillet)* : sauvegarde complète, vérification des examens, clôture de l'année dans `/admin/annee-scolaire`.
@@ -250,5 +284,5 @@ Pour déployer une version de démonstration en ligne sur Vercel :
 
 1. Chaque membre sortant remet ses accès ; créez les comptes des nouveaux membres COMTI/CCRN et désactivez/supprimez les anciens comptes dans **Administration → Utilisateurs**.
 2. Changez le mot de passe du compte `ADMIN` principal et du compte Windows du serveur.
-3. Changez le mot de passe du compte Google Drive utilisé pour `rclone` et relancez `rclone config reconnect gdrive:`.
+3. Changez le mot de passe du compte Google Drive utilisé pour les sauvegardes. Dans **Administration → Sauvegardes**, cliquez sur **Déconnecter** puis **Lier le compte Google Drive** (ou relancez `rclone config reconnect gdrive:` si vous utilisez `rclone`) ; pensez aussi à renouveler le Secret client OAuth dans Google Cloud Console / **Paramètres** si nécessaire.
 4. Régénérez `AUTH_SECRET` dans `.env` et redémarrez l'application (`docker compose up -d remedia-app`) pour invalider tous les anciens jetons de session.

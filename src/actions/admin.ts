@@ -295,6 +295,7 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
       aEnregistrer.push(["drive_client_secret", ""]);
       aEnregistrer.push(["drive_refresh_token", ""]);
       aEnregistrer.push(["drive_compte_email", ""]);
+      aEnregistrer.push(["drive_scope", ""]);
     } else if (nouveauSecret && nouveauSecret.trim().length > 0) {
       aEnregistrer.push(["drive_client_secret", nouveauSecret.trim()]);
     }
@@ -302,6 +303,7 @@ export async function enregistrerParametresAction(donnees: unknown): Promise<Res
     if (clientIdModifie) {
       aEnregistrer.push(["drive_refresh_token", ""]);
       aEnregistrer.push(["drive_compte_email", ""]);
+      aEnregistrer.push(["drive_scope", ""]);
     }
 
     await prisma.$transaction([

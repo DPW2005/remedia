@@ -162,6 +162,7 @@ export async function deconnecterDriveAction(): Promise<ResultatAction> {
       ["drive_actif", false],
       ["drive_refresh_token", ""],
       ["drive_compte_email", ""],
+      ["drive_scope", ""],
     ];
 
     await prisma.$transaction(

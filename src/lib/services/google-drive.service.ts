@@ -8,7 +8,7 @@ const GOOGLE_DRIVE_API_URL = "https://www.googleapis.com/drive/v3";
 const GOOGLE_DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files";
 
 export const GOOGLE_DRIVE_SCOPES = [
-  "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/drive",
 ] as const;
 
 /**
@@ -62,7 +62,7 @@ export async function echangerCodeContreTokensDrive(params: {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
-}): Promise<{ accessToken: string; refreshToken: string | null }> {
+}): Promise<{ accessToken: string; refreshToken: string | null; scope: string | null }> {
   const body = new URLSearchParams({
     code: params.code,
     client_id: params.clientId.trim(),
@@ -81,6 +81,7 @@ export async function echangerCodeContreTokensDrive(params: {
   const data = (await resp.json().catch(() => null)) as {
     access_token?: string;
     refresh_token?: string;
+    scope?: string;
     error?: string;
     error_description?: string;
   } | null;
@@ -94,6 +95,7 @@ export async function echangerCodeContreTokensDrive(params: {
   return {
     accessToken: data.access_token,
     refreshToken: data.refresh_token ?? null,
+    scope: data.scope ?? null,
   };
 }
 
@@ -131,6 +133,25 @@ export async function rafraichirAccessTokenDrive(params: {
   }
 
   return data.access_token;
+}
+
+export async function lireScopesTokenDrive(accessToken: string): Promise<string | null> {
+  try {
+    const resp = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+      { signal: AbortSignal.timeout(10_000) },
+    );
+    if (!resp.ok) return null;
+    const data = (await resp.json().catch(() => null)) as { scope?: string } | null;
+    return data?.scope ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function aAccesCompletDrive(scope: string | null | undefined): boolean {
+  if (!scope) return false;
+  return scope.split(/\s+/).includes("https://www.googleapis.com/auth/drive");
 }
 
 export async function lireProfilCompteDrive(accessToken: string): Promise<{
@@ -187,9 +208,20 @@ export async function assurerDossierDrive(params: {
     } | null;
 
     if (!resp.ok || !data?.id || data.trashed) {
+      if (resp.status === 404 || data?.trashed) {
+        const scopes = await lireScopesTokenDrive(params.accessToken);
+        if (scopes && !aAccesCompletDrive(scopes)) {
+          throw new Error(
+            `Autorisation Google Drive insuffisante (ancien jeton « drive.file ») : le dossier existant « ${idExistant} » n'est pas accessible. Cliquez sur « Mettre à jour l'autorisation » (ou « Changer de compte ») dans Sauvegardes, ou videz l'ID de dossier dans Paramètres pour laisser Remedia créer « Remedia Backups ».`,
+          );
+        }
+        throw new Error(
+          `Dossier Google Drive « ${idExistant} » introuvable ou inaccessible (${data?.error?.message ?? resp.status}). Vérifiez qu'il appartient bien au compte Google lié ou videz l'ID de dossier dans Paramètres.`,
+        );
+      }
       throw new Error(
         data?.error?.message ||
-          `Dossier Google Drive « ${idExistant} » introuvable ou inaccessible.`,
+          `Dossier Google Drive « ${idExistant} » inaccessible (${resp.status}).`,
       );
     }
     if (data.mimeType && data.mimeType !== "application/vnd.google-apps.folder") {
@@ -206,6 +238,8 @@ export async function assurerDossierDrive(params: {
   searchUrl.searchParams.set("q", query);
   searchUrl.searchParams.set("fields", "files(id,name)");
   searchUrl.searchParams.set("pageSize", "1");
+  searchUrl.searchParams.set("supportsAllDrives", "true");
+  searchUrl.searchParams.set("includeItemsFromAllDrives", "true");
 
   const searchResp = await fetch(searchUrl.toString(), {
     headers: { Authorization: `Bearer ${params.accessToken}` },
@@ -366,8 +400,14 @@ export async function verifierConnexionDrive(params: {
     clientSecret: params.clientSecret,
     refreshToken: params.refreshToken,
   });
-  const profil = await lireProfilCompteDrive(accessToken);
+  const [profil, scopes] = await Promise.all([
+    lireProfilCompteDrive(accessToken),
+    lireScopesTokenDrive(accessToken),
+  ]);
   await enregistrerParametreDb("drive_compte_email", profil.email);
+  if (scopes) {
+    await enregistrerParametreDb("drive_scope", scopes);
+  }
   const dossier = await assurerDossierDrive({
     accessToken,
     folderId: params.folderId,

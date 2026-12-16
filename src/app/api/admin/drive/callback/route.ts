@@ -5,9 +5,11 @@ import { exigerPermissionServeur } from "@/lib/auth-server";
 import { getParametres, serialiserParametre } from "@/lib/parametres";
 import { prisma } from "@/lib/prisma";
 import {
+  aAccesCompletDrive,
   assurerDossierDrive,
   echangerCodeContreTokensDrive,
   lireProfilCompteDrive,
+  lireScopesTokenDrive,
 } from "@/lib/services/google-drive.service";
 
 const COOKIE_OAUTH_STATE = "remedia_drive_oauth";
@@ -95,21 +97,19 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const profil = await lireProfilCompteDrive(tokens.accessToken);
-    const dossier = await assurerDossierDrive({
-      accessToken: tokens.accessToken,
-      folderId: parametres.drive_folder_id,
-      folderName: parametres.drive_folder_name,
-    }).catch(() => null);
+    const [profil, scopesToken] = await Promise.all([
+      lireProfilCompteDrive(tokens.accessToken),
+      tokens.scope
+        ? Promise.resolve(tokens.scope)
+        : lireScopesTokenDrive(tokens.accessToken),
+    ]);
 
     const aSauver: Array<[string, unknown]> = [
       ["drive_actif", true],
       ["drive_refresh_token", refreshToken],
       ["drive_compte_email", profil.email],
+      ["drive_scope", scopesToken ?? ""],
     ];
-    if (dossier?.id) {
-      aSauver.push(["drive_folder_id", dossier.id]);
-    }
 
     await prisma.$transaction(
       aSauver.map(([cle, val]) => {
@@ -121,6 +121,20 @@ export async function GET(req: NextRequest) {
         });
       }),
     );
+
+    if (parametres.drive_folder_id.trim() && scopesToken && !aAccesCompletDrive(scopesToken)) {
+      return rediriger({
+        drive: "error",
+        message:
+          "Vous n'avez pas coché l'autorisation complète Google Drive sur l'écran Google. Relancez « Mettre à jour l'autorisation » et cochez la case d'accès Drive.",
+      });
+    }
+
+    await assurerDossierDrive({
+      accessToken: tokens.accessToken,
+      folderId: parametres.drive_folder_id,
+      folderName: parametres.drive_folder_name,
+    });
 
     await enregistrerLog({
       utilisateurId: adminId,

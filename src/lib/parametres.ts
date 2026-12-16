@@ -22,6 +22,7 @@ export const PARAMETRES_DEFAUT = {
   drive_folder_id: "",
   drive_folder_name: "Remedia Backups",
   drive_redirect_uri: "",
+  drive_scope: "",
 } as const;
 
 export type CleParametre = keyof typeof PARAMETRES_DEFAUT;
@@ -46,6 +47,7 @@ export interface ParametresApplication {
   drive_folder_id: string;
   drive_folder_name: string;
   drive_redirect_uri: string;
+  drive_scope: string;
 }
 
 /**
@@ -81,9 +83,39 @@ export function serialiserParametre(valeur: unknown): { valeur: string; type: Ty
   return { valeur: JSON.stringify(valeur), type: TypeParametre.JSON };
 }
 
+export function lireDriveDefaultsEnv(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const str = (key: string, fallback: string) => {
+    const v = env[key]?.trim();
+    return v && v.length > 0 ? v : fallback;
+  };
+  const actifRaw = env.GOOGLE_DRIVE_ACTIF?.trim().toLowerCase();
+  const refresh = str("GOOGLE_DRIVE_REFRESH_TOKEN", PARAMETRES_DEFAUT.drive_refresh_token);
+  const actif =
+    actifRaw === "true"
+      ? true
+      : actifRaw === "false"
+        ? false
+        : Boolean(refresh) || PARAMETRES_DEFAUT.drive_actif;
+
+  return {
+    drive_actif: actif,
+    drive_client_id: str("GOOGLE_DRIVE_CLIENT_ID", PARAMETRES_DEFAUT.drive_client_id),
+    drive_client_secret: str("GOOGLE_DRIVE_CLIENT_SECRET", PARAMETRES_DEFAUT.drive_client_secret),
+    drive_refresh_token: refresh,
+    drive_compte_email: str("GOOGLE_DRIVE_COMPTE_EMAIL", PARAMETRES_DEFAUT.drive_compte_email),
+    drive_folder_id: str("GOOGLE_DRIVE_FOLDER_ID", PARAMETRES_DEFAUT.drive_folder_id),
+    drive_folder_name: str("GOOGLE_DRIVE_FOLDER_NAME", PARAMETRES_DEFAUT.drive_folder_name),
+    drive_redirect_uri: str("GOOGLE_DRIVE_REDIRECT_URI", PARAMETRES_DEFAUT.drive_redirect_uri),
+    drive_scope: str("GOOGLE_DRIVE_SCOPE", PARAMETRES_DEFAUT.drive_scope),
+  };
+}
+
 export async function getParametres(): Promise<ParametresApplication> {
   const lignes = await prisma.parametre.findMany();
   const carte = new Map(lignes.map((l) => [l.cle, l]));
+  const driveEnv = lireDriveDefaultsEnv();
 
   const lireNombre = (cle: CleParametre, fallback: number): number => {
     const row = carte.get(cle);
@@ -128,13 +160,14 @@ export async function getParametres(): Promise<ParametresApplication> {
       PARAMETRES_DEFAUT.delai_revocation_session_minutes,
     ),
     delai_retard_appel_heures: lireNombre("delai_retard_appel_heures", PARAMETRES_DEFAUT.delai_retard_appel_heures),
-    drive_actif: lireBooleen("drive_actif", PARAMETRES_DEFAUT.drive_actif),
-    drive_client_id: lireChaine("drive_client_id", PARAMETRES_DEFAUT.drive_client_id),
-    drive_client_secret: lireChaine("drive_client_secret", PARAMETRES_DEFAUT.drive_client_secret),
-    drive_refresh_token: lireChaine("drive_refresh_token", PARAMETRES_DEFAUT.drive_refresh_token),
-    drive_compte_email: lireChaine("drive_compte_email", PARAMETRES_DEFAUT.drive_compte_email),
-    drive_folder_id: lireChaine("drive_folder_id", PARAMETRES_DEFAUT.drive_folder_id),
-    drive_folder_name: lireChaine("drive_folder_name", PARAMETRES_DEFAUT.drive_folder_name),
-    drive_redirect_uri: lireChaine("drive_redirect_uri", PARAMETRES_DEFAUT.drive_redirect_uri),
+    drive_actif: lireBooleen("drive_actif", driveEnv.drive_actif),
+    drive_client_id: lireChaine("drive_client_id", driveEnv.drive_client_id),
+    drive_client_secret: lireChaine("drive_client_secret", driveEnv.drive_client_secret),
+    drive_refresh_token: lireChaine("drive_refresh_token", driveEnv.drive_refresh_token),
+    drive_compte_email: lireChaine("drive_compte_email", driveEnv.drive_compte_email),
+    drive_folder_id: lireChaine("drive_folder_id", driveEnv.drive_folder_id),
+    drive_folder_name: lireChaine("drive_folder_name", driveEnv.drive_folder_name),
+    drive_redirect_uri: lireChaine("drive_redirect_uri", driveEnv.drive_redirect_uri),
+    drive_scope: lireChaine("drive_scope", driveEnv.drive_scope),
   };
 }

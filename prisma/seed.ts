@@ -15,7 +15,11 @@ import {
   StatutSeance,
   TypeSauvegarde,
 } from "@prisma/client";
-import { PARAMETRES_DEFAUT, serialiserParametre } from "../src/lib/parametres";
+import {
+  PARAMETRES_DEFAUT,
+  serialiserParametre,
+  type ParametresApplication,
+} from "../src/lib/parametres";
 import { formaterCodeApprenant } from "../src/lib/id-generator";
 
 const prisma = new PrismaClient();
@@ -165,6 +169,56 @@ async function effacerDonneesTest() {
   ]);
 }
 
+function construireParametresSeed(
+  driveConserves?: Map<string, string>,
+): Record<keyof ParametresApplication, unknown> {
+  const base: Record<keyof ParametresApplication, unknown> = {
+    ...PARAMETRES_DEFAUT,
+    jours_cours: [...PARAMETRES_DEFAUT.jours_cours],
+  };
+
+  if (driveConserves) {
+    for (const [cle, val] of driveConserves.entries()) {
+      if (cle in base) {
+        if (cle === "drive_actif") {
+          base[cle] = val === "true";
+        } else {
+          (base as Record<string, unknown>)[cle] = val;
+        }
+      }
+    }
+  }
+
+  // Surcharges optionnelles Google Drive via variables d'environnement (.env)
+  const envMap: Array<[keyof ParametresApplication, string | undefined]> = [
+    ["drive_client_id", process.env.GOOGLE_DRIVE_CLIENT_ID],
+    ["drive_client_secret", process.env.GOOGLE_DRIVE_CLIENT_SECRET],
+    ["drive_refresh_token", process.env.GOOGLE_DRIVE_REFRESH_TOKEN],
+    ["drive_compte_email", process.env.GOOGLE_DRIVE_COMPTE_EMAIL],
+    ["drive_folder_id", process.env.GOOGLE_DRIVE_FOLDER_ID],
+    ["drive_folder_name", process.env.GOOGLE_DRIVE_FOLDER_NAME],
+    ["drive_redirect_uri", process.env.GOOGLE_DRIVE_REDIRECT_URI],
+    ["drive_scope", process.env.GOOGLE_DRIVE_SCOPE],
+  ];
+
+  for (const [cle, val] of envMap) {
+    if (val && val.trim().length > 0) {
+      base[cle] = val.trim();
+    }
+  }
+
+  if (process.env.GOOGLE_DRIVE_ACTIF === "true" || process.env.GOOGLE_DRIVE_ACTIF === "false") {
+    base.drive_actif = process.env.GOOGLE_DRIVE_ACTIF === "true";
+  } else if (
+    typeof base.drive_refresh_token === "string" &&
+    base.drive_refresh_token.trim().length > 0
+  ) {
+    base.drive_actif = true;
+  }
+
+  return base;
+}
+
 async function seedAdminProductionSeulement() {
   const nbAdmins = await prisma.utilisateur.count({ where: { role: Role.ADMIN } });
   if (nbAdmins === 0) {
@@ -188,7 +242,11 @@ async function seedAdminProductionSeulement() {
     });
   }
 
-  for (const [cle, val] of Object.entries(PARAMETRES_DEFAUT)) {
+  // Nettoyer l'ancien paramètre supprimé
+  await prisma.parametre.deleteMany({ where: { cle: "classes_actives" } });
+
+  const parametresInit = construireParametresSeed();
+  for (const [cle, val] of Object.entries(parametresInit)) {
     const ser = serialiserParametre(val);
     await prisma.parametre.upsert({
       where: { cle },
@@ -217,15 +275,30 @@ async function main() {
 
   if (process.env.SEED_ADMIN_ONLY === "true") {
     await seedAdminProductionSeulement();
-    console.log("Seed production minimal terminé (premier administrateur et paramètres par défaut).");
+    console.log(
+      "Seed production minimal terminé (premier administrateur et paramètres par défaut).",
+    );
     return;
+  }
+
+  const driveConserves = new Map<string, string>();
+  if (process.env.SEED_PRESERVE_DRIVE === "true") {
+    const lignesDrive = await prisma.parametre.findMany({
+      where: { cle: { startsWith: "drive_" } },
+    });
+    for (const l of lignesDrive) {
+      driveConserves.set(l.cle, l.valeur);
+    }
   }
 
   console.log("Réinitialisation complète des données de test Remedia...");
   await effacerDonneesTest();
 
-  // 1. Paramètres généraux
-  for (const [cle, val] of Object.entries(PARAMETRES_DEFAUT)) {
+  // 1. Paramètres généraux (y compris session inactive et Google Drive)
+  const parametresSeed = construireParametresSeed(
+    driveConserves.size > 0 ? driveConserves : undefined,
+  );
+  for (const [cle, val] of Object.entries(parametresSeed)) {
     const ser = serialiserParametre(val);
     await prisma.parametre.create({
       data: { cle, valeur: ser.valeur, type: ser.type },
@@ -652,7 +725,7 @@ async function main() {
 
   // Doublon volontaire (même nom, prénom et date de naissance que REM-2026-0001)
   const premier = apprenantsCrees[0]!;
-  await prisma.apprenant.create({
+  const doublon = await prisma.apprenant.create({
     data: {
       id: formaterCodeApprenant(2026, totalApprenants + 1),
       nom: premier.nom,
@@ -671,6 +744,20 @@ async function main() {
       anneeScolaireId: anneeEnCours.id,
     },
   });
+
+  await prisma.historiqueApprenant.create({
+    data: {
+      apprenantId: doublon.id,
+      anneeScolaireId: anneeEnCours.id,
+      classe: doublon.classe,
+      specialite: doublon.specialite,
+      statut: StatutApprenant.ACTIF,
+      dateEffet: doublon.dateEnregistrement,
+      motif: "Inscription initiale",
+      createdBy: admin.id,
+    },
+  });
+  apprenantsCrees.push(doublon);
 
   // 2 apprenants dans la corbeille
   await prisma.apprenant.create({
@@ -849,7 +936,7 @@ async function main() {
     ],
   });
 
-  // 9. Deux examens avec évaluations et notes (dont une note manquante pour tester "Incomplet")
+  // 9. Deux examens avec évaluations (remplie, incomplètes, vide) et notes
   const exam1 = await prisma.examen.create({
     data: {
       nom: "Séquence 1",
@@ -874,8 +961,18 @@ async function main() {
   const eval3eFr1 = await prisma.evaluation.create({
     data: { examenId: exam1.id, coursPlanifieId: c3eFr.cours.id },
   });
+  const eval3eAll1 = await prisma.evaluation.create({
+    data: { examenId: exam1.id, coursPlanifieId: c3eAll.cours.id },
+  });
+  const evalPcMaths1 = await prisma.evaluation.create({
+    data: { examenId: exam1.id, coursPlanifieId: cPcMaths.cours.id },
+  });
   const eval3eMaths2 = await prisma.evaluation.create({
     data: { examenId: exam2.id, coursPlanifieId: c3eMaths.cours.id },
+  });
+  // Évaluation volontairement vide (0 note saisie) pour tester le filtre « Vide »
+  await prisma.evaluation.create({
+    data: { examenId: exam2.id, coursPlanifieId: cPsPhys.cours.id },
   });
 
   for (let i = 0; i < apprenants3e.length; i++) {
@@ -898,7 +995,38 @@ async function main() {
     }
   }
 
-  // 10. Logs et sauvegardes fictives
+  // Notes complètes pour Allemand (3ème ALL) -> statut REMPLIE
+  const apprenants3eAll = apprenants3e.filter((a) => a.specialite === "ALL");
+  for (let i = 0; i < apprenants3eAll.length; i++) {
+    const app = apprenants3eAll[i]!;
+    await prisma.note.create({
+      data: {
+        evaluationId: eval3eAll1.id,
+        apprenantId: app.id,
+        valeur: 10 + ((i * 2) % 9),
+      },
+    });
+  }
+
+  // Notes partielles pour Mathématiques (PS C) -> statut INCOMPLETE
+  const apprenantsPsC = apprenantsCrees.filter(
+    (a) =>
+      a.statut === StatutApprenant.ACTIF &&
+      a.classe === Classe.PS &&
+      a.specialite === "C",
+  );
+  for (let i = 0; i < Math.max(0, apprenantsPsC.length - 1); i++) {
+    const app = apprenantsPsC[i]!;
+    await prisma.note.create({
+      data: {
+        evaluationId: evalPcMaths1.id,
+        apprenantId: app.id,
+        valeur: 9 + ((i * 3) % 10),
+      },
+    });
+  }
+
+  // 10. Logs et sauvegardes fictives (cohérentes avec la synchro Google Drive)
   await prisma.log.createMany({
     data: [
       {
@@ -914,11 +1042,12 @@ async function main() {
       {
         utilisateurId: utilisateur.id,
         message: "Saisie de l'appel pour la séance de Mathématiques (3ème)",
-        api: "savePresencesAction",
+        api: "enregistrerAppelAction",
       },
     ],
   });
 
+  const driveDejaConfigure = Boolean(parametresSeed.drive_actif && parametresSeed.drive_refresh_token);
   await prisma.sauvegarde.create({
     data: {
       nomFichier: "remedia_2026-12-08_2200.dump",
@@ -926,12 +1055,14 @@ async function main() {
       type: TypeSauvegarde.AUTOMATIQUE,
       etatLocal: EtatSauvegardeLocal.OK,
       etatDrive: EtatSyncDrive.EN_ATTENTE,
-      message: "Sauvegarde de démonstration (hors ligne)",
+      message: driveDejaConfigure
+        ? "Sauvegarde locale prête — en attente de synchronisation vers Google Drive."
+        : "Synchronisation Drive en attente : configurez et liez Google Drive dans Paramètres / Sauvegardes.",
     },
   });
 
   console.log(
-    `Seed terminé : ${totalApprenants + 1} apprenants actifs/statuts, 1 en corbeille, 45 tuteurs, 8 enseignants, 2 années scolaires, 2 examens, modèle Excel généré.`,
+    `Seed terminé : ${totalApprenants + 1} apprenants (actifs/statuts), 1 en corbeille, 45 tuteurs, 8 enseignants, 2 années scolaires, 2 examens, paramètres (dont session inactive & Google Drive) et modèle Excel généré.`,
   );
 }
 
