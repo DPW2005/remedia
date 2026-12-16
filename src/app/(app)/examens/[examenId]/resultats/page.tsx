@@ -1,7 +1,13 @@
 import { notFound } from "next/navigation";
 import { ResultatsClasseWorkspace } from "@/components/examens/resultats-classe-workspace";
 import { exigerPermissionServeur } from "@/lib/auth-server";
-import { CLASSES_LISTE, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_LISTE,
+  extraireClasseEtSpecialite,
+  FILTRE_TRONC_COMMUN,
+  normaliserSpecialite,
+  type ClasseNom,
+} from "@/lib/constants";
 import { chargerResultatsExamenParClasse } from "@/lib/services/examen-query.service";
 
 export const metadata = {
@@ -13,18 +19,25 @@ export default async function ResultatsExamenPage({
   searchParams,
 }: {
   params: Promise<{ examenId: string }>;
-  searchParams: Promise<{ classe?: string }>;
+  searchParams: Promise<{ classe?: string; specialite?: string }>;
 }) {
   await exigerPermissionServeur("metier:lire");
   const { examenId } = await params;
   const sp = await searchParams;
 
-  const classeChoisie: ClasseNom =
+  const classeRaw: ClasseNom =
     sp.classe && (CLASSES_LISTE as readonly string[]).includes(sp.classe)
       ? (sp.classe as ClasseNom)
       : "3ème";
 
-  const resultats = await chargerResultatsExamenParClasse(examenId, classeChoisie);
+  const specialiteParam =
+    sp.specialite && sp.specialite !== FILTRE_TRONC_COMMUN && sp.specialite !== "TOUTES"
+      ? normaliserSpecialite(sp.specialite)
+      : undefined;
+
+  const { classe, specialite } = extraireClasseEtSpecialite(classeRaw, specialiteParam);
+
+  const resultats = await chargerResultatsExamenParClasse(examenId, classe, specialite);
   if (!resultats) {
     notFound();
   }

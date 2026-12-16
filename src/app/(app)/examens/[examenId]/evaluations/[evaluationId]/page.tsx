@@ -72,6 +72,10 @@ export default async function SaisieNotesPage({
           classeCours,
           ev.coursPlanifie.matiere.specialite,
         ),
+        classeAffichee: formaterClasseSpecialite(
+          classeCours,
+          ev.coursPlanifie.matiere.specialite,
+        ),
         coefficient: Number(ev.coursPlanifie.matiere.coefficient),
         enseignantNomComplet: `${ev.coursPlanifie.enseignant.nom} ${ev.coursPlanifie.enseignant.prenom}`,
       }}

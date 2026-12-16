@@ -37,6 +37,12 @@ function lireLogoBase64(): string | null {
 
 export type CellulePdf = string | { type: "checkbox" };
 
+export interface StyleLignePdf {
+  fillColor?: string;
+  textColor?: string;
+  bold?: boolean;
+}
+
 /**
  * Génère un document PDF tabulaire aux couleurs du CRECK avec en-tête et pied de page Remedia.
  */
@@ -47,6 +53,7 @@ export async function genererTableauPdf(params: {
   entetes: string[];
   largeurs?: Array<string | number>;
   lignes: Array<Array<CellulePdf>>;
+  lignesStyles?: Array<StyleLignePdf | undefined>;
   resumeBas?: string[];
 }): Promise<Buffer> {
   const printer = creerPrinter();
@@ -76,9 +83,10 @@ export async function genererTableauPdf(params: {
 
   const corpsTableau: TableCell[][] = [
     params.entetes.map((h): TableCell => ({ text: h, style: "th" })),
-    ...params.lignes.map((row, idx): TableCell[] =>
-      row.map((val): TableCell => {
-        const fillColor = idx % 2 === 1 ? "#f7faf8" : undefined;
+    ...params.lignes.map((row, idx): TableCell[] => {
+      const rowStyle = params.lignesStyles?.[idx];
+      const fillColor = rowStyle?.fillColor ?? (idx % 2 === 1 ? "#f7faf8" : undefined);
+      return row.map((val): TableCell => {
         if (typeof val !== "string") {
           return {
             columns: [
@@ -107,9 +115,11 @@ export async function genererTableauPdf(params: {
           text: val,
           style: "td",
           fillColor,
+          ...(rowStyle?.textColor ? { color: rowStyle.textColor } : {}),
+          ...(rowStyle?.bold ? { bold: true } : {}),
         };
-      }),
-    ),
+      });
+    }),
   ];
 
   const docDef: TDocumentDefinitions = {

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, FileSpreadsheet, FileText, Save } from "lucide-react";
 import { toast } from "sonner";
 import { enregistrerNotesEvaluationAction } from "@/actions/examens";
+import { ApercuExportDialog } from "@/components/shared/apercu-export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +34,7 @@ export function SaisieNotesWorkspace({
     examenNom: string;
     matiereNom: string;
     classe: ClasseNom;
+    classeAffichee?: string;
     coefficient: number;
     enseignantNomComplet: string;
   };
@@ -42,6 +44,7 @@ export function SaisieNotesWorkspace({
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
+  const [apercuFormat, setApercuFormat] = useState<"pdf" | "xlsx" | null>(null);
 
   const [valeurs, setValeurs] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -59,6 +62,20 @@ export function SaisieNotesWorkspace({
       return Number.isFinite(n) ? n : null;
     });
     return calculerStatsEvaluation(nums);
+  }, [apprenants, valeurs]);
+
+  const statsEnregistrees = useMemo(
+    () => calculerStatsEvaluation(apprenants.map((a) => a.noteInitiale)),
+    [apprenants],
+  );
+
+  const modificationsNonEnregistrees = useMemo(() => {
+    return apprenants.some((a) => {
+      const brutActuel = (valeurs[a.id] ?? "").replace(",", ".").trim();
+      const numActuel = brutActuel === "" ? null : Number(brutActuel);
+      if (numActuel === null && a.noteInitiale === null) return false;
+      return numActuel !== a.noteInitiale;
+    });
   }, [apprenants, valeurs]);
 
   function enregistrer(e: React.FormEvent) {
@@ -93,7 +110,8 @@ export function SaisieNotesWorkspace({
           </Button>
           <div>
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              {evaluation.matiereNom} ({evaluation.classe}) — {evaluation.examenNom}
+              {evaluation.matiereNom} ({evaluation.classeAffichee ?? evaluation.classe}) —{" "}
+              {evaluation.examenNom}
             </h1>
             <p className="text-sm text-muted-foreground">
               Coeff. {evaluation.coefficient} · {evaluation.enseignantNomComplet} · Laisser vide
@@ -103,17 +121,23 @@ export function SaisieNotesWorkspace({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <a href={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=pdf`}>
-              <FileText className="h-4 w-4" />
-              Export PDF
-            </a>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setApercuFormat("pdf")}
+          >
+            <FileText className="h-4 w-4" />
+            Export PDF
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <a href={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=xlsx`}>
-              <FileSpreadsheet className="h-4 w-4" />
-              Export Excel
-            </a>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setApercuFormat("xlsx")}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Export Excel
           </Button>
         </div>
       </div>
@@ -222,6 +246,47 @@ export function SaisieNotesWorkspace({
           </CardContent>
         </Card>
       </form>
+
+      <ApercuExportDialog
+        format={apercuFormat}
+        onClose={() => setApercuFormat(null)}
+        titreDocument={`Notes — ${evaluation.matiereNom} (${evaluation.classeAffichee ?? evaluation.classe})`}
+        sousTitreDocument={`${evaluation.examenNom} · Coeff. ${evaluation.coefficient} · Enseignant : ${evaluation.enseignantNomComplet}`}
+        metaInfo={`${apprenants.length} apprenant(s) · ${
+          apercuFormat === "pdf" ? "Format A4 Portrait" : "Feuille « Notes évaluation »"
+        }`}
+        urlTelechargement={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=${apercuFormat ?? "pdf"}`}
+        nomFichierFallback={`remedia_evaluation_${evaluation.id}.${apercuFormat ?? "pdf"}`}
+        entetes={["ID", "Nom & Prénom", "Classe", "Note / 20"]}
+        lignes={apprenants.map((a) => ({
+          key: a.id,
+          cellules: [
+            a.id,
+            `${a.nom} ${a.prenom}`,
+            a.classeAffichee ?? a.classe,
+            a.noteInitiale !== null ? a.noteInitiale.toFixed(2) : "Manquante",
+          ],
+        }))}
+        resumeBas={
+          apercuFormat === "pdf"
+            ? [
+                `Notes saisies : ${statsEnregistrees.saisies} / ${apprenants.length}`,
+                `Moyenne : ${
+                  statsEnregistrees.moyenne !== null
+                    ? `${statsEnregistrees.moyenne.toFixed(2)} / 20`
+                    : "—"
+                }`,
+                `Min : ${statsEnregistrees.min !== null ? statsEnregistrees.min.toFixed(2) : "—"}`,
+                `Max : ${statsEnregistrees.max !== null ? statsEnregistrees.max.toFixed(2) : "—"}`,
+              ]
+            : undefined
+        }
+        avertissement={
+          modificationsNonEnregistrees
+            ? "Des modifications saisies à l'écran ne sont pas encore enregistrées. Cliquez sur « Enregistrer les notes » avant d'exporter pour qu'elles apparaissent dans le fichier."
+            : null
+        }
+      />
     </div>
   );
 }

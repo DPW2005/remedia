@@ -1,14 +1,16 @@
-import { Role, StatutAnneeScolaire } from "@prisma/client";
+import { Role, StatutAnneeScolaire, StatutApprenant } from "@prisma/client";
 import { ExamensWorkspace } from "@/components/examens/examens-workspace";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAnneeScolaireCourante } from "@/lib/annee-scolaire";
 import { exigerPermissionServeur } from "@/lib/auth-server";
 import {
+  apprenantSuitMatiere,
+  extraireClasseEtSpecialite,
   formaterClasseSpecialite,
-  resoudreClasseEffectiveApprenant,
 } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
+import { determinerStatutEvaluation } from "@/lib/services/notes.service";
 import { formatDateIsoUtc } from "@/lib/services/seances.service";
 
 export const metadata = {
@@ -32,7 +34,7 @@ export default async function ExamensPage() {
     );
   }
 
-  const [examensRaw, coursRaw] = await Promise.all([
+  const [examensRaw, coursRaw, apprenantsActifs] = await Promise.all([
     prisma.examen.findMany({
       where: { ...NON_SUPPRIME, anneeScolaireId: annee.id },
       orderBy: [{ dateDebut: "desc" }],
@@ -48,7 +50,7 @@ export default async function ExamensPage() {
             },
             notes: {
               where: { ...NON_SUPPRIME, valeur: { not: null } },
-              select: { id: true },
+              select: { apprenantId: true },
             },
           },
         },
@@ -60,9 +62,27 @@ export default async function ExamensPage() {
         matiere: true,
         enseignant: { select: { nom: true, prenom: true } },
       },
-      orderBy: [{ matiere: { classe: "asc" } }, { matiere: { nom: "asc" } }],
+      orderBy: [
+        { matiere: { classe: "asc" } },
+        { matiere: { specialite: "asc" } },
+        { matiere: { nom: "asc" } },
+      ],
+    }),
+    prisma.apprenant.findMany({
+      where: {
+        ...NON_SUPPRIME,
+        anneeScolaireId: annee.id,
+        statut: StatutApprenant.ACTIF,
+      },
+      select: { id: true, classe: true, specialite: true },
     }),
   ]);
+
+  const apprenantsNormalises = apprenantsActifs.map((a) => ({
+    id: a.id,
+    classe: classeVersLibelle(a.classe),
+    specialite: a.specialite,
+  }));
 
   const aujourdHui = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Douala",
@@ -87,20 +107,39 @@ export default async function ExamensPage() {
         dateDebutFr: formaterDate(ex.dateDebut),
         dateFinFr: formaterDate(ex.dateFin),
         evaluations: ex.evaluations
-          .map((ev) => ({
-            id: ev.id,
-            coursPlanifieId: ev.coursPlanifieId,
-            matiereNom: ev.coursPlanifie.matiere.nom,
-            classe: resoudreClasseEffectiveApprenant(
-              classeVersLibelle(ev.coursPlanifie.matiere.classe),
+          .map((ev) => {
+            const classeRaw = classeVersLibelle(ev.coursPlanifie.matiere.classe);
+            const { classe, specialite } = extraireClasseEtSpecialite(
+              classeRaw,
               ev.coursPlanifie.matiere.specialite,
-            ),
-            coefficient: Number(ev.coursPlanifie.matiere.coefficient),
-            enseignantNomComplet: `${ev.coursPlanifie.enseignant.nom} ${ev.coursPlanifie.enseignant.prenom}`,
-            nbNotesSaisies: ev.notes.length,
-          }))
+            );
+            const attendus = apprenantsNormalises.filter((a) =>
+              apprenantSuitMatiere(a, {
+                classe: classeRaw,
+                specialite: ev.coursPlanifie.matiere.specialite,
+              }),
+            );
+            const notesSaisiesIds = new Set(ev.notes.map((n) => n.apprenantId));
+            const nbApprenantsAttendus = attendus.length;
+            const nbNotesSaisies = attendus.filter((a) => notesSaisiesIds.has(a.id)).length;
+            return {
+              id: ev.id,
+              coursPlanifieId: ev.coursPlanifieId,
+              matiereNom: ev.coursPlanifie.matiere.nom,
+              classe,
+              specialite,
+              coefficient: Number(ev.coursPlanifie.matiere.coefficient),
+              enseignantNomComplet: `${ev.coursPlanifie.enseignant.nom} ${ev.coursPlanifie.enseignant.prenom}`,
+              nbNotesSaisies,
+              nbApprenantsAttendus,
+              statut: determinerStatutEvaluation(nbNotesSaisies, nbApprenantsAttendus),
+            };
+          })
           .sort((a, b) =>
-            `${a.classe} ${a.matiereNom}`.localeCompare(`${b.classe} ${b.matiereNom}`, "fr"),
+            `${a.classe} ${a.specialite ?? ""} ${a.matiereNom}`.localeCompare(
+              `${b.classe} ${b.specialite ?? ""} ${b.matiereNom}`,
+              "fr",
+            ),
           ),
       }))}
     />

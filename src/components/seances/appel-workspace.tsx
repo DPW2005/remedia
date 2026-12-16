@@ -7,6 +7,7 @@ import { StatutPresence, StatutSeance } from "@prisma/client";
 import { ArrowLeft, CheckCheck, FileText, Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import { enregistrerAppelAction } from "@/actions/seances";
+import { ApercuExportDialog } from "@/components/shared/apercu-export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,6 +50,7 @@ export function AppelWorkspace({
   const [enCours, startTransition] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
+  const [apercuOuvert, setApercuOuvert] = useState(false);
 
   const [etats, setEtats] = useState<
     Record<string, { statut: StatutPresence; motif: string }>
@@ -152,11 +154,14 @@ export function AppelWorkspace({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm">
-            <a href={`/api/exports/presences?seanceId=${seance.id}&mode=appel`}>
-              <FileText className="h-4 w-4" />
-              Fiche d&apos;appel (PDF)
-            </a>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setApercuOuvert(true)}
+          >
+            <FileText className="h-4 w-4" />
+            Fiche d&apos;appel (PDF)
           </Button>
           <Badge variant="secondary">{seance.statut}</Badge>
         </div>
@@ -350,6 +355,36 @@ export function AppelWorkspace({
             </Button>
           </div>
         )}
+
+      <ApercuExportDialog
+        format={apercuOuvert ? "pdf" : null}
+        onClose={() => setApercuOuvert(false)}
+        titreDocument={`Fiche d'appel en salle — ${seance.matiereNom} (${seance.classeAffichee ?? seance.classe})`}
+        sousTitreDocument={`Séance du ${seance.dateFr} (${seance.heureDebut}-${seance.heureFin})${seance.salle ? ` · ${seance.salle}` : ""} · Enseignant : ${seance.enseignantNomComplet}`}
+        metaInfo={`${apprenants.length} apprenant(s) actif(s) · Format A4 Portrait`}
+        urlTelechargement={`/api/exports/presences?seanceId=${seance.id}&mode=appel`}
+        nomFichierFallback={`remedia_fiche_appel_${seance.id}.pdf`}
+        entetes={["ID", "Noms et Prénoms", "Classe", "Case à cocher"]}
+        lignes={apprenants.map((a) => ({
+          key: a.id,
+          cellules: [
+            <span key="id" className="font-mono">
+              {a.id}
+            </span>,
+            `${a.nom} ${a.prenom}`,
+            a.classeAffichee ?? a.classe,
+            <span
+              key="cb"
+              className="inline-block h-3.5 w-3.5 rounded-[2px] border border-slate-700 align-middle"
+              aria-label="Case à cocher"
+            />,
+          ],
+        }))}
+        resumeBas={[
+          `Effectif total : ${apprenants.length}`,
+          "Signature enseignant : ________________________",
+        ]}
+      />
     </div>
   );
 }

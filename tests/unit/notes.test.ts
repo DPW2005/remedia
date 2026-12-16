@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { FILTRE_TRONC_COMMUN } from "@/lib/constants";
 import {
   calculerResultatsExamenClasse,
   calculerStatsEvaluation,
+  calculerStatsResultatsExamen,
+  determinerStatutEvaluation,
+  filtrerEvaluationsExamen,
+  trierResultatsExamen,
 } from "@/lib/services/notes.service";
 import { noteItemSchema } from "@/lib/validators/examens";
 
@@ -120,5 +125,114 @@ describe("calcul des moyennes pondérées, rangs et décisions d'examen", () => 
       min: 0,
       max: 15.5,
     });
+  });
+
+  it("détermine le statut d'une évaluation (vide, incomplète, remplie)", () => {
+    expect(determinerStatutEvaluation(0, 10)).toBe("VIDE");
+    expect(determinerStatutEvaluation(0, 0)).toBe("VIDE");
+    expect(determinerStatutEvaluation(4, 10)).toBe("INCOMPLETE");
+    expect(determinerStatutEvaluation(10, 10)).toBe("REMPLIE");
+    expect(determinerStatutEvaluation(12, 10)).toBe("REMPLIE");
+  });
+
+  it("filtre les évaluations par classe, spécialité et statut", () => {
+    const evals = [
+      { id: "e1", classe: "3ème" as const, specialite: null, statut: "REMPLIE" as const },
+      { id: "e2", classe: "3ème" as const, specialite: "ALL", statut: "INCOMPLETE" as const },
+      { id: "e3", classe: "PA4" as const, specialite: "SES", statut: "VIDE" as const },
+      { id: "e4", classe: "TS" as const, specialite: "C", statut: "REMPLIE" as const },
+    ];
+
+    expect(
+      filtrerEvaluationsExamen(evals, {
+        classe: "3ème",
+        specialite: FILTRE_TRONC_COMMUN,
+        statut: "TOUS",
+      }).map((e) => e.id),
+    ).toEqual(["e1"]);
+
+    expect(
+      filtrerEvaluationsExamen(evals, {
+        classe: "PA4",
+        specialite: "SES",
+        statut: "VIDE",
+      }).map((e) => e.id),
+    ).toEqual(["e3"]);
+
+    expect(
+      filtrerEvaluationsExamen(evals, {
+        classe: "TOUTES",
+        specialite: "TOUTES",
+        statut: "REMPLIE",
+      }).map((e) => e.id),
+    ).toEqual(["e1", "e4"]);
+
+    expect(
+      filtrerEvaluationsExamen(evals, {
+        classe: "TOUTES",
+        specialite: "TOUTES",
+        statut: "INCOMPLETE",
+      }).map((e) => e.id),
+    ).toEqual(["e2"]);
+  });
+
+  it("remplace les notes manquantes par 0 pour l'export et recalcule moyennes, rangs et tri", () => {
+    const lignesExport = calculerResultatsExamenClasse({
+      matieres,
+      seuilAdmission: 10,
+      remplacerManquantesParZero: true,
+      apprenants: [
+        {
+          id: "REM-2026-0001",
+          nom: "ATEBA",
+          prenom: "Brice",
+          notesParEvaluation: { "ev-maths": 12, "ev-fr": 15 }, // (48+30)/6 = 13.00 -> Rang 1
+        },
+        {
+          id: "REM-2026-0004",
+          nom: "OWONA",
+          prenom: "Clarisse",
+          notesParEvaluation: { "ev-maths": 16, "ev-fr": null }, // (64+0)/6 = 10.67 -> Admis Rang 2
+        },
+        {
+          id: "REM-2026-0003",
+          nom: "FOTSING",
+          prenom: "Kevin",
+          notesParEvaluation: { "ev-maths": 8, "ev-fr": null }, // (32+0)/6 = 5.33 -> Refusé Rang 3
+        },
+      ],
+    });
+
+    expect(lignesExport.map((l) => [l.apprenantId, l.moyenne, l.rang, l.decision])).toEqual([
+      ["REM-2026-0001", 13, 1, "Admis"],
+      ["REM-2026-0004", 10.67, 2, "Admis"],
+      ["REM-2026-0003", 5.33, 3, "Refusé"],
+    ]);
+    expect(lignesExport[1]!.notes["ev-fr"]).toBe(0);
+    expect(calculerStatsResultatsExamen(lignesExport)).toEqual({
+      totalApprenants: 3,
+      admis: 2,
+      refuses: 1,
+      incomplets: 0,
+      tauxReussite: 66.7,
+    });
+
+    // Tri par nom croissant puis décroissant
+    expect(
+      trierResultatsExamen(lignesExport, "nomComplet", "asc").map((l) => l.nom),
+    ).toEqual(["ATEBA", "FOTSING", "OWONA"]);
+    expect(
+      trierResultatsExamen(lignesExport, "nomComplet", "desc").map((l) => l.nom),
+    ).toEqual(["OWONA", "FOTSING", "ATEBA"]);
+
+    // Tri par moyenne croissant
+    expect(
+      trierResultatsExamen(lignesExport, "moyenne", "asc").map((l) => l.apprenantId),
+    ).toEqual(["REM-2026-0003", "REM-2026-0004", "REM-2026-0001"]);
+
+    // Tri par note d'une matière (Français décroissant)
+    expect(
+      trierResultatsExamen(lignesExport, "ev_ev-fr", "desc").map((l) => l.apprenantId),
+    ).toEqual(["REM-2026-0001", "REM-2026-0003", "REM-2026-0004"]);
   });
 });

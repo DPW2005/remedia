@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,6 +9,8 @@ import {
   ClipboardEdit,
   Pencil,
   Plus,
+  RotateCcw,
+  Search,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -37,16 +39,357 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_SOCLES,
+  FILTRE_TRONC_COMMUN,
+  formaterClasseSpecialite,
+  listerSpecialitesPourCours,
+  type ClasseSocleNom,
+} from "@/lib/constants";
+import {
+  filtrerEvaluationsExamen,
+  type StatutEvaluation,
+} from "@/lib/services/notes.service";
 
 export interface EvaluationExamenDto {
   id: string;
   coursPlanifieId: string;
   matiereNom: string;
-  classe: ClasseNom;
+  classe: ClasseSocleNom;
+  specialite: string | null;
   coefficient: number;
   enseignantNomComplet: string;
   nbNotesSaisies: number;
+  nbApprenantsAttendus: number;
+  statut: StatutEvaluation;
+}
+
+const BADGE_STATUT_EVAL: Record<
+  StatutEvaluation,
+  { label: string; variant: "success" | "warning" | "secondary" }
+> = {
+  REMPLIE: { label: "Remplie", variant: "success" },
+  INCOMPLETE: { label: "Incomplète", variant: "warning" },
+  VIDE: { label: "Vide", variant: "secondary" },
+};
+
+function FiltresEvaluationsBar({
+  evaluationsSource,
+  filtreClasse,
+  onClasseChange,
+  filtreSpecialite,
+  onSpecialiteChange,
+  filtreStatut,
+  onStatutChange,
+  onReinitialiser,
+  compteurLabel,
+}: {
+  evaluationsSource: readonly EvaluationExamenDto[];
+  filtreClasse: string;
+  onClasseChange: (val: string) => void;
+  filtreSpecialite: string;
+  onSpecialiteChange: (val: string) => void;
+  filtreStatut: string;
+  onStatutChange: (val: string) => void;
+  onReinitialiser: () => void;
+  compteurLabel?: string;
+}) {
+  const { aTroncCommun, specialites: specialitesDisponibles } = useMemo(
+    () => listerSpecialitesPourCours(evaluationsSource, filtreClasse),
+    [evaluationsSource, filtreClasse],
+  );
+
+  const filtreActif =
+    filtreClasse !== "TOUTES" || filtreSpecialite !== "TOUTES" || filtreStatut !== "TOUS";
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        aria-label="Filtrer par classe"
+        value={filtreClasse}
+        onChange={(e) => {
+          const nextClasse = e.target.value;
+          onClasseChange(nextClasse);
+          if (filtreSpecialite !== "TOUTES") {
+            const dispo = listerSpecialitesPourCours(evaluationsSource, nextClasse);
+            const valide =
+              filtreSpecialite === FILTRE_TRONC_COMMUN
+                ? dispo.aTroncCommun
+                : dispo.specialites.some(
+                    (s) => s.toUpperCase() === filtreSpecialite.toUpperCase(),
+                  );
+            if (!valide) onSpecialiteChange("TOUTES");
+          }
+        }}
+        className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+      >
+        <option value="TOUTES">Toutes les classes</option>
+        {CLASSES_SOCLES.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+
+      <select
+        aria-label="Filtrer par spécialité"
+        value={filtreSpecialite}
+        onChange={(e) => onSpecialiteChange(e.target.value)}
+        className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+      >
+        <option value="TOUTES">Toutes les spécialités</option>
+        {aTroncCommun && <option value={FILTRE_TRONC_COMMUN}>Tronc commun</option>}
+        {specialitesDisponibles.map((spec) => (
+          <option key={spec} value={spec}>
+            {spec}
+          </option>
+        ))}
+      </select>
+
+      <select
+        aria-label="Filtrer par statut des évaluations"
+        value={filtreStatut}
+        onChange={(e) => onStatutChange(e.target.value)}
+        className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+      >
+        <option value="TOUS">Tous les statuts</option>
+        <option value="REMPLIE">Remplies</option>
+        <option value="INCOMPLETE">Incomplètes</option>
+        <option value="VIDE">Vides</option>
+      </select>
+
+      {filtreActif && (
+        <Button type="button" variant="ghost" size="sm" onClick={onReinitialiser} className="h-9">
+          <RotateCcw className="h-3.5 w-3.5" />
+          Réinitialiser
+        </Button>
+      )}
+
+      {compteurLabel && (
+        <span className="text-xs text-muted-foreground sm:ml-auto">{compteurLabel}</span>
+      )}
+    </div>
+  );
+}
+
+function ExamenCard({
+  ex,
+  evaluationsPreFiltrees,
+  filtreGlobalClasse,
+  filtreGlobalSpecialite,
+  lectureSeule,
+  coursOptionsCount,
+  onOuvrirAjoutEvaluation,
+  onOuvrirEditionExam,
+  onDemanderSuppressionExam,
+  onSupprimerEvaluation,
+}: {
+  ex: ExamenDto;
+  evaluationsPreFiltrees: EvaluationExamenDto[];
+  filtreGlobalClasse: string;
+  filtreGlobalSpecialite: string;
+  lectureSeule: boolean;
+  coursOptionsCount: number;
+  onOuvrirAjoutEvaluation: (ex: ExamenDto) => void;
+  onOuvrirEditionExam: (ex: ExamenDto) => void;
+  onDemanderSuppressionExam: (ex: ExamenDto) => void;
+  onSupprimerEvaluation: (evalId: string) => void;
+}) {
+  const [filtreClasse, setFiltreClasse] = useState("TOUTES");
+  const [filtreSpecialite, setFiltreSpecialite] = useState("TOUTES");
+  const [filtreStatut, setFiltreStatut] = useState("TOUS");
+
+  const evaluationsAffichees = useMemo(
+    () =>
+      filtrerEvaluationsExamen(evaluationsPreFiltrees, {
+        classe: filtreClasse,
+        specialite: filtreSpecialite,
+        statut: filtreStatut,
+      }),
+    [evaluationsPreFiltrees, filtreClasse, filtreSpecialite, filtreStatut],
+  );
+
+  const decompteStatuts = useMemo(() => {
+    let remplies = 0;
+    let incomplets = 0;
+    let vides = 0;
+    for (const ev of ex.evaluations) {
+      if (ev.statut === "REMPLIE") remplies++;
+      else if (ev.statut === "INCOMPLETE") incomplets++;
+      else vides++;
+    }
+    return { remplies, incomplets, vides };
+  }, [ex.evaluations]);
+
+  const resultatsHref = useMemo(() => {
+    const p = new URLSearchParams();
+    if (filtreGlobalClasse !== "TOUTES") {
+      p.set("classe", filtreGlobalClasse);
+    } else if (filtreClasse !== "TOUTES") {
+      p.set("classe", filtreClasse);
+    }
+    const spec =
+      filtreGlobalSpecialite !== "TOUTES"
+        ? filtreGlobalSpecialite
+        : filtreSpecialite !== "TOUTES"
+          ? filtreSpecialite
+          : null;
+    if (spec && spec !== FILTRE_TRONC_COMMUN) {
+      p.set("specialite", spec);
+    }
+    const qs = p.toString();
+    return qs ? `/examens/${ex.id}/resultats?${qs}` : `/examens/${ex.id}/resultats`;
+  }, [ex.id, filtreGlobalClasse, filtreGlobalSpecialite, filtreClasse, filtreSpecialite]);
+
+  const filtreLocalActif =
+    filtreClasse !== "TOUTES" || filtreSpecialite !== "TOUTES" || filtreStatut !== "TOUS";
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-col gap-3 border-b bg-muted/30 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <CardTitle className="text-lg">{ex.nom}</CardTitle>
+          <CardDescription>
+            Du {ex.dateDebutFr} au {ex.dateFinFr} · {ex.evaluations.length} évaluation(s)
+            {ex.evaluations.length > 0 &&
+              ` (${decompteStatuts.remplies} remplie(s), ${decompteStatuts.incomplets} incomplète(s), ${decompteStatuts.vides} vide(s))`}
+          </CardDescription>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="default">
+            <Link href={resultatsHref}>
+              <Award className="h-4 w-4" />
+              Résultats par classe
+            </Link>
+          </Button>
+          {!lectureSeule && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onOuvrirAjoutEvaluation(ex)}
+                disabled={coursOptionsCount === 0}
+              >
+                <Plus className="h-4 w-4" />
+                Ajouter une évaluation
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={`Modifier ${ex.nom}`}
+                onClick={() => onOuvrirEditionExam(ex)}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={`Supprimer ${ex.nom}`}
+                onClick={() => onDemanderSuppressionExam(ex)}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </>
+          )}
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4 pt-4">
+        {ex.evaluations.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Aucune évaluation ajoutée à cet examen.
+          </p>
+        ) : (
+          <>
+            <div className="rounded-lg border bg-muted/20 p-3">
+              <FiltresEvaluationsBar
+                evaluationsSource={evaluationsPreFiltrees}
+                filtreClasse={filtreClasse}
+                onClasseChange={setFiltreClasse}
+                filtreSpecialite={filtreSpecialite}
+                onSpecialiteChange={setFiltreSpecialite}
+                filtreStatut={filtreStatut}
+                onStatutChange={setFiltreStatut}
+                onReinitialiser={() => {
+                  setFiltreClasse("TOUTES");
+                  setFiltreSpecialite("TOUTES");
+                  setFiltreStatut("TOUS");
+                }}
+                compteurLabel={
+                  filtreLocalActif || evaluationsPreFiltrees.length !== ex.evaluations.length
+                    ? `${evaluationsAffichees.length} / ${ex.evaluations.length} évaluation(s)`
+                    : undefined
+                }
+              />
+            </div>
+
+            {evaluationsAffichees.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Aucune évaluation ne correspond aux filtres sélectionnés.
+              </p>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {evaluationsAffichees.map((ev) => {
+                  const badgeStatut = BADGE_STATUT_EVAL[ev.statut];
+                  return (
+                    <div
+                      key={ev.id}
+                      className="flex flex-col justify-between gap-3 rounded-lg border bg-card p-3.5"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold">{ev.matiereNom}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {ev.enseignantNomComplet} · Coeff. {ev.coefficient}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1">
+                            <Badge variant="secondary">
+                              {formaterClasseSpecialite(ev.classe, ev.specialite)}
+                            </Badge>
+                            <Badge variant={badgeStatut.variant}>{badgeStatut.label}</Badge>
+                          </div>
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {ev.nbNotesSaisies} / {ev.nbApprenantsAttendus} note(s) saisie(s)
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-t pt-2.5">
+                        <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+                          <Link href={`/examens/${ex.id}/evaluations/${ev.id}`}>
+                            <ClipboardEdit className="h-3.5 w-3.5" />
+                            {lectureSeule ? "Consulter" : "Saisir les notes"}
+                          </Link>
+                        </Button>
+                        {!lectureSeule && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="Supprimer l'évaluation"
+                            onClick={() => onSupprimerEvaluation(ev.id)}
+                            className="h-8 w-8 text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export interface ExamenDto {
@@ -84,6 +427,63 @@ export function ExamensWorkspace({
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const lectureSeule = anneeCloturee && !estAdmin;
+
+  // Filtres globaux des examens
+  const [rechercheExam, setRechercheExam] = useState("");
+  const [filtreExamClasse, setFiltreExamClasse] = useState("TOUTES");
+  const [filtreExamSpecialite, setFiltreExamSpecialite] = useState("TOUTES");
+  const [filtreExamStatut, setFiltreExamStatut] = useState("TOUS");
+
+  const toutesEvaluations = useMemo(
+    () => examens.flatMap((ex) => ex.evaluations),
+    [examens],
+  );
+
+  const filtreGlobalActif =
+    rechercheExam.trim() !== "" ||
+    filtreExamClasse !== "TOUTES" ||
+    filtreExamSpecialite !== "TOUTES" ||
+    filtreExamStatut !== "TOUS";
+
+  const examensFiltres = useMemo(() => {
+    const q = rechercheExam.trim().toLowerCase();
+    const filtreEvalGlobalActif =
+      filtreExamClasse !== "TOUTES" ||
+      filtreExamSpecialite !== "TOUTES" ||
+      filtreExamStatut !== "TOUS";
+
+    return examens
+      .map((ex) => {
+        const evaluationsPreFiltrees = filtrerEvaluationsExamen(ex.evaluations, {
+          classe: filtreExamClasse,
+          specialite: filtreExamSpecialite,
+          statut: filtreExamStatut,
+        });
+
+        const examNomMatch = !q || ex.nom.toLowerCase().includes(q);
+        const evalTextMatch = (ev: EvaluationExamenDto) => {
+          if (!q) return true;
+          const libClasse = formaterClasseSpecialite(ev.classe, ev.specialite).toLowerCase();
+          return (
+            ev.matiereNom.toLowerCase().includes(q) ||
+            ev.enseignantNomComplet.toLowerCase().includes(q) ||
+            libClasse.includes(q)
+          );
+        };
+
+        const evalsApresRecherche = examNomMatch
+          ? evaluationsPreFiltrees
+          : evaluationsPreFiltrees.filter(evalTextMatch);
+
+        const garder =
+          evalsApresRecherche.length > 0 || (examNomMatch && !filtreEvalGlobalActif);
+
+        return garder ? { ex, evaluationsPreFiltrees: evalsApresRecherche } : null;
+      })
+      .filter((item): item is { ex: ExamenDto; evaluationsPreFiltrees: EvaluationExamenDto[] } =>
+        Boolean(item),
+      );
+  }, [examens, rechercheExam, filtreExamClasse, filtreExamSpecialite, filtreExamStatut]);
 
   // Modal Examen
   const [modalExamOuverte, setModalExamOuverte] = useState(false);
@@ -232,112 +632,65 @@ export function ExamensWorkspace({
         </Card>
       ) : (
         <div className="space-y-5">
-          {examens.map((ex) => (
-            <Card key={ex.id}>
-              <CardHeader className="flex flex-col gap-3 border-b bg-muted/30 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <CardTitle className="text-lg">{ex.nom}</CardTitle>
-                  <CardDescription>
-                    Du {ex.dateDebutFr} au {ex.dateFinFr} · {ex.evaluations.length} évaluation(s)
-                  </CardDescription>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild size="sm" variant="default">
-                    <Link href={`/examens/${ex.id}/resultats`}>
-                      <Award className="h-4 w-4" />
-                      Résultats par classe
-                    </Link>
-                  </Button>
-                  {!lectureSeule && (
-                    <>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => ouvrirAjoutEvaluation(ex)}
-                        disabled={coursOptions.length === 0}
-                      >
-                        <Plus className="h-4 w-4" />
-                        Ajouter une évaluation
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Modifier ${ex.nom}`}
-                        onClick={() => ouvrirEditionExam(ex)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={`Supprimer ${ex.nom}`}
-                        onClick={() => setExamASupprimer(ex)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </>
-                  )}
-                </div>
+          <div className="flex flex-col gap-3 rounded-lg border bg-card p-3.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative w-full lg:max-w-xs">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={rechercheExam}
+                onChange={(e) => setRechercheExam(e.target.value)}
+                placeholder="Rechercher un examen, matière..."
+                aria-label="Rechercher un examen"
+                className="h-9 pl-9"
+              />
+            </div>
+            <FiltresEvaluationsBar
+              evaluationsSource={toutesEvaluations}
+              filtreClasse={filtreExamClasse}
+              onClasseChange={setFiltreExamClasse}
+              filtreSpecialite={filtreExamSpecialite}
+              onSpecialiteChange={setFiltreExamSpecialite}
+              filtreStatut={filtreExamStatut}
+              onStatutChange={setFiltreExamStatut}
+              onReinitialiser={() => {
+                setRechercheExam("");
+                setFiltreExamClasse("TOUTES");
+                setFiltreExamSpecialite("TOUTES");
+                setFiltreExamStatut("TOUS");
+              }}
+              compteurLabel={
+                filtreGlobalActif
+                  ? `${examensFiltres.length} / ${examens.length} examen(s)`
+                  : undefined
+              }
+            />
+          </div>
+
+          {examensFiltres.length === 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Aucun examen correspondant</CardTitle>
+                <CardDescription>
+                  Modifiez ou réinitialisez les filtres pour afficher les examens.
+                </CardDescription>
               </CardHeader>
-
-              <CardContent className="pt-4">
-                {ex.evaluations.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Aucune évaluation ajoutée à cet examen.
-                  </p>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {ex.evaluations.map((ev) => (
-                      <div
-                        key={ev.id}
-                        className="flex flex-col justify-between gap-3 rounded-lg border bg-card p-3.5"
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="font-semibold">{ev.matiereNom}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {ev.enseignantNomComplet} · Coeff. {ev.coefficient}
-                              </p>
-                            </div>
-                            <Badge variant="secondary">{ev.classe}</Badge>
-                          </div>
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            {ev.nbNotesSaisies} note(s) saisie(s)
-                          </p>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2 border-t pt-2.5">
-                          <Button asChild size="sm" variant="outline" className="h-8 text-xs">
-                            <Link href={`/examens/${ex.id}/evaluations/${ev.id}`}>
-                              <ClipboardEdit className="h-3.5 w-3.5" />
-                              {lectureSeule ? "Consulter" : "Saisir les notes"}
-                            </Link>
-                          </Button>
-                          {!lectureSeule && (
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              aria-label="Supprimer l'évaluation"
-                              onClick={() => supprimerEvaluation(ev.id)}
-                              className="h-8 w-8 text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
             </Card>
-          ))}
+          ) : (
+            examensFiltres.map(({ ex, evaluationsPreFiltrees }) => (
+              <ExamenCard
+                key={ex.id}
+                ex={ex}
+                evaluationsPreFiltrees={evaluationsPreFiltrees}
+                filtreGlobalClasse={filtreExamClasse}
+                filtreGlobalSpecialite={filtreExamSpecialite}
+                lectureSeule={lectureSeule}
+                coursOptionsCount={coursOptions.length}
+                onOuvrirAjoutEvaluation={ouvrirAjoutEvaluation}
+                onOuvrirEditionExam={ouvrirEditionExam}
+                onDemanderSuppressionExam={setExamASupprimer}
+                onSupprimerEvaluation={supprimerEvaluation}
+              />
+            ))
+          )}
         </div>
       )}
 
