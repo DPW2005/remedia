@@ -100,9 +100,9 @@ export function DataTable<TData, TValue>({
   const pageCount = Math.max(1, table.getPageCount());
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
+    <div className="w-full min-w-0 space-y-3">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative w-full lg:max-w-xs">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={globalFilter}
@@ -111,10 +111,14 @@ export function DataTable<TData, TValue>({
             className="pl-9"
           />
         </div>
-        {toolbarExtra && <div className="flex flex-wrap items-center gap-2">{toolbarExtra}</div>}
+        {toolbarExtra && (
+          <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 md:flex md:flex-wrap md:items-center lg:w-auto lg:justify-end">
+            {toolbarExtra}
+          </div>
+        )}
       </div>
 
-      <div className="rounded-lg border bg-card">
+      <div className="w-full min-w-0 overflow-hidden rounded-lg border bg-card">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

@@ -593,11 +593,11 @@ export function ExamensWorkspace({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Examens & Notes</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Examens & Notes</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Année {anneeLibelle} · Gestion des examens, évaluations par matière et résultats par
             classe
           </p>

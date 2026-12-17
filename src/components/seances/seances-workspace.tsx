@@ -320,11 +320,11 @@ export function SeancesWorkspace({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Séances &amp; Appel</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Séances &amp; Appel</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Semaine du <span className="font-medium text-foreground">{lundiFr}</span> au{" "}
             <span className="font-medium text-foreground">{dimancheFr}</span> ({anneeLibelle}) ·
             Séances générées automatiquement depuis les créneaux
@@ -379,7 +379,7 @@ export function SeancesWorkspace({
                   if (!valide) setFiltreSpecialite("TOUTES");
                 }
               }}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
               {CLASSES_SOCLES.map((c) => (
@@ -392,7 +392,7 @@ export function SeancesWorkspace({
               aria-label="Filtrer par spécialité"
               value={filtreSpecialite}
               onChange={(e) => setFiltreSpecialite(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les spécialités</option>
               {aTroncCommun && (
@@ -408,7 +408,7 @@ export function SeancesWorkspace({
               aria-label="Filtrer par statut"
               value={filtreStatut}
               onChange={(e) => setFiltreStatut(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUS">Tous les statuts</option>
               <option value="PLANIFIEE">Planifiée</option>

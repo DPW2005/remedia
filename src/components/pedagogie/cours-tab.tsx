@@ -378,7 +378,7 @@ export function CoursTab({
                   if (!valide) setFiltreSpecialite("TOUTES");
                 }
               }}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
               {CLASSES_SOCLES.map((c) => (
@@ -391,7 +391,7 @@ export function CoursTab({
               aria-label="Filtrer les cours par spécialité"
               value={filtreSpecialite}
               onChange={(e) => setFiltreSpecialite(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les spécialités</option>
               {aTroncCommun && (
@@ -408,6 +408,7 @@ export function CoursTab({
                 type="button"
                 onClick={ouvrirCreationCours}
                 disabled={matieres.length === 0 || enseignants.length === 0}
+                className="w-full sm:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 Nouveau cours

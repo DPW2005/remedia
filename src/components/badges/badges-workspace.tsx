@@ -395,21 +395,21 @@ export function BadgesWorkspace({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-5">
       {/* En-tête */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Button asChild variant="outline" size="icon" aria-label="Retour aux apprenants">
+        <div className="flex items-start gap-2.5 sm:items-center sm:gap-3">
+          <Button asChild variant="outline" size="icon" aria-label="Retour aux apprenants" className="shrink-0">
             <Link href="/apprenants">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-              <IdCard className="h-6 w-6 text-primary" />
-              Badges d&apos;accès des apprenants
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">
+              <IdCard className="h-5 w-5 shrink-0 text-primary sm:h-6 sm:w-6" />
+              <span className="truncate">Badges d&apos;accès des apprenants</span>
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground sm:text-sm">
               Année {anneeLibelle} · Format {config.largeurMm} × {config.hauteurMm} mm (écart{" "}
               {config.ecartMm} mm, 4 badges par feuille A4 Recto et verso)
             </p>
@@ -417,7 +417,7 @@ export function BadgesWorkspace({
         </div>
         {estAdmin && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" asChild>
+            <Button type="button" variant="outline" asChild className="w-full sm:w-auto">
               <Link href="/admin/parametres">
                 <Settings className="h-4 w-4" />
                 Réglages modèle
@@ -444,9 +444,9 @@ export function BadgesWorkspace({
           <CardTitle className="text-base">Filtres & tri</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="relative lg:col-span-2">
-              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-muted-foreground" />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-6 sm:gap-3">
+            <div className="relative sm:col-span-2">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label="Rechercher un apprenant par nom ou matricule"
                 value={filtres.recherche}
@@ -465,7 +465,7 @@ export function BadgesWorkspace({
                   specialite: "TOUTES",
                 })
               }
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm"
             >
               <option value="TOUS">Tous les niveaux</option>
               {NIVEAUX_BADGE.map((niv) => (
@@ -484,7 +484,7 @@ export function BadgesWorkspace({
                   specialite: "TOUTES",
                 })
               }
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
               {CLASSES_SOCLES.map((c) => (
@@ -498,7 +498,7 @@ export function BadgesWorkspace({
               aria-label="Filtrer par spécialité"
               value={filtres.specialite}
               onChange={(e) => mettreAJourFiltres({ specialite: e.target.value })}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les spécialités</option>
               {specialitesDisponibles.map((spec) => (
@@ -516,7 +516,7 @@ export function BadgesWorkspace({
                   statutBadge: e.target.value as FiltresBadges["statutBadge"],
                 })
               }
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:px-3 sm:text-sm"
             >
               <option value="SANS">Sans badge (par défaut)</option>
               <option value="AVEC">Badge produit uniquement</option>
@@ -719,7 +719,7 @@ export function BadgesWorkspace({
       </Card>
 
       {/* Barre permanente de sélection et d'actions */}
-      <div className="sticky top-14 z-20 flex flex-col gap-3 rounded-lg border bg-card/95 p-3 shadow-xs backdrop-blur-xs lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-2.5 rounded-lg border bg-card/95 p-2.5 shadow-xs backdrop-blur-xs sm:p-3 lg:sticky lg:top-14 lg:z-20 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge variant={nbSelectionnes > 0 ? "default" : "secondary"}>
@@ -814,9 +814,10 @@ export function BadgesWorkspace({
       </div>
 
       {/* Tableau des apprenants */}
-      <div className="overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="w-full min-w-0 overflow-hidden rounded-lg border bg-card">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead className="border-b bg-muted/50 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">
             <tr>
               <th className="w-10 px-3 py-3">
                 <input
@@ -986,8 +987,9 @@ export function BadgesWorkspace({
                 );
               })
             )}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Pagination */}

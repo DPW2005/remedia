@@ -76,14 +76,14 @@ export function DashboardWorkspace({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       {/* En-tête + filtre période */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">
             Tableau de bord — {APP_IDENTITY.nom}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Bonjour {prenomUtilisateur} · Année scolaire{" "}
             <span className="font-medium text-foreground">{data.annee.libelle}</span> (
             {data.annee.dateDebutFr} → {data.annee.dateFinFr})
@@ -92,9 +92,9 @@ export function DashboardWorkspace({
 
         <form
           onSubmit={appliquerPeriode}
-          className="flex flex-wrap items-end gap-2 rounded-lg border bg-card p-2.5"
+          className="grid w-full grid-cols-2 gap-2 rounded-lg border bg-card p-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-end"
         >
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <label htmlFor="dash-debut" className="block text-[11px] text-muted-foreground">
               Présences du
             </label>
@@ -103,10 +103,10 @@ export function DashboardWorkspace({
               type="date"
               value={debut}
               onChange={(e) => setDebut(e.target.value)}
-              className="h-8 w-36 text-xs"
+              className="h-8 w-full min-w-0 px-2 text-xs sm:w-40 sm:px-2.5"
             />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <label htmlFor="dash-fin" className="block text-[11px] text-muted-foreground">
               Au
             </label>
@@ -115,43 +115,47 @@ export function DashboardWorkspace({
               type="date"
               value={fin}
               onChange={(e) => setFin(e.target.value)}
-              className="h-8 w-36 text-xs"
+              className="h-8 w-full min-w-0 px-2 text-xs sm:w-40 sm:px-2.5"
             />
           </div>
-          <Button type="submit" size="sm" className="h-8">
-            <CalendarFilterIcon />
-            Filtrer
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-8"
-            onClick={reinitialiserPeriode}
-          >
-            Année entière
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8"
-            onClick={actualiserDonnees}
-            disabled={actualisation}
-            title="Recharger les données depuis la base"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${actualisation ? "animate-spin" : ""}`} />
-            Actualiser
-          </Button>
+          <div className="col-span-2 grid grid-cols-3 gap-1.5 sm:flex sm:items-center">
+            <Button type="submit" size="sm" className="h-8 w-full px-2 sm:w-auto sm:px-3">
+              <CalendarFilterIcon />
+              <span>Filtrer</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-full px-1.5 sm:w-auto sm:px-3"
+              onClick={reinitialiserPeriode}
+            >
+              Année entière
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 w-full px-1.5 sm:w-auto sm:px-3"
+              onClick={actualiserDonnees}
+              disabled={actualisation}
+              title="Recharger les données depuis la base"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${actualisation ? "animate-spin" : ""}`} />
+              <span>Actualiser</span>
+            </Button>
+          </div>
         </form>
       </div>
 
       {/* KPIs principaux */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Effectif total ({data.annee.libelle})</CardDescription>
-            <CardTitle className="text-2xl">{data.effectifs.total} apprenants</CardTitle>
+            <CardTitle className="text-lg sm:text-xl lg:text-2xl">
+              {data.effectifs.total} apprenants
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-1.5 text-xs">
             <Badge variant="success">Actifs : {data.effectifs.actifs}</Badge>
@@ -163,7 +167,9 @@ export function DashboardWorkspace({
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Taux de présence global</CardDescription>
-            <CardTitle className="text-2xl">{data.presences.global.tauxPresence} %</CardTitle>
+            <CardTitle className="text-lg sm:text-xl lg:text-2xl">
+              {data.presences.global.tauxPresence} %
+            </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             {data.presences.global.presents} présent(s) · {data.presences.global.absents} absent(s)
@@ -174,7 +180,9 @@ export function DashboardWorkspace({
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Séances de l&apos;année</CardDescription>
-            <CardTitle className="text-2xl">{data.seances.total} séances</CardTitle>
+            <CardTitle className="text-lg sm:text-xl lg:text-2xl">
+              {data.seances.total} séances
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-1.5 text-xs">
             <Badge variant="success">Tenues : {data.seances.tenues}</Badge>
@@ -186,7 +194,7 @@ export function DashboardWorkspace({
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Classes (apprenants actifs)</CardDescription>
-            <CardTitle className="text-base">3ème, PS, PA4, TS, TA4</CardTitle>
+            <CardTitle className="text-sm sm:text-base">3ème, PS, PA4, TS, TA4</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-1.5 text-xs">
             {data.effectifsParClasse.map((c) => (
@@ -231,7 +239,7 @@ export function DashboardWorkspace({
       </Card>
 
       {/* Courbe évolution effectif + Histogramme inscriptions */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Évolution de l&apos;effectif actif</CardTitle>
@@ -239,12 +247,12 @@ export function DashboardWorkspace({
               Reconstruite depuis la base de données (statuts actuels et historique mensuel)
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-64 w-full min-w-0">
+          <CardContent className="h-48 w-full min-w-0 sm:h-56 lg:h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.seriesMensuelles}>
+              <AreaChart data={data.seriesMensuelles} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
                 <XAxis dataKey="moisLabel" tick={AXE_TICK} />
-                <YAxis allowDecimals={false} tick={AXE_TICK} />
+                <YAxis allowDecimals={false} width={34} tick={AXE_TICK} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
@@ -265,12 +273,12 @@ export function DashboardWorkspace({
             <CardTitle>Inscriptions par mois</CardTitle>
             <CardDescription>Nouvelles inscriptions enregistrées au cours de l&apos;année</CardDescription>
           </CardHeader>
-          <CardContent className="h-64 w-full min-w-0">
+          <CardContent className="h-48 w-full min-w-0 sm:h-56 lg:h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.seriesMensuelles}>
+              <BarChart data={data.seriesMensuelles} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
                 <XAxis dataKey="moisLabel" tick={AXE_TICK} />
-                <YAxis allowDecimals={false} tick={AXE_TICK} />
+                <YAxis allowDecimals={false} width={34} tick={AXE_TICK} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Bar
                   dataKey="inscriptions"
@@ -285,7 +293,7 @@ export function DashboardWorkspace({
       </div>
 
       {/* Effectifs par classe + Taux de présence par classe */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -296,11 +304,11 @@ export function DashboardWorkspace({
                   : "Détail par classe et spécialité"}
               </CardDescription>
             </div>
-            <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
+            <div className="inline-flex w-fit rounded-md border bg-muted/40 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setVueEffectifs("classe")}
-                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`cursor-pointer rounded px-2 py-1 font-medium transition-colors sm:px-2.5 ${
                   vueEffectifs === "classe"
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -311,7 +319,7 @@ export function DashboardWorkspace({
               <button
                 type="button"
                 onClick={() => setVueEffectifs("specialite")}
-                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`cursor-pointer rounded px-2 py-1 font-medium transition-colors sm:px-2.5 ${
                   vueEffectifs === "specialite"
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -321,13 +329,13 @@ export function DashboardWorkspace({
               </button>
             </div>
           </CardHeader>
-          <CardContent className="h-72 w-full min-w-0">
+          <CardContent className="h-52 w-full min-w-0 sm:h-64 lg:h-72">
             {vueEffectifs === "classe" ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.effectifsParClasse}>
+                <BarChart data={data.effectifsParClasse} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
                   <XAxis dataKey="classe" tick={AXE_TICK} />
-                  <YAxis allowDecimals={false} tick={AXE_TICK} />
+                  <YAxis allowDecimals={false} width={34} tick={AXE_TICK} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Bar dataKey="actifs" name="Actifs" fill={VERT_CRECK} radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -336,7 +344,7 @@ export function DashboardWorkspace({
               <p className="text-sm text-muted-foreground">Aucun apprenant enregistré.</p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.effectifsParClasseSpecialite}>
+                <BarChart data={data.effectifsParClasseSpecialite} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={GRILLE_STROKE} />
                   <XAxis
                     dataKey="classeAffichee"
@@ -344,9 +352,9 @@ export function DashboardWorkspace({
                     interval={0}
                     angle={-25}
                     textAnchor="end"
-                    height={55}
+                    height={52}
                   />
-                  <YAxis allowDecimals={false} tick={AXE_TICK} />
+                  <YAxis allowDecimals={false} width={34} tick={AXE_TICK} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Bar dataKey="actifs" name="Actifs" fill={VERT_CRECK} radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -365,11 +373,11 @@ export function DashboardWorkspace({
                   : "Sur la période sélectionnée (par classe & spécialité)"}
               </CardDescription>
             </div>
-            <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-xs">
+            <div className="inline-flex w-fit rounded-md border bg-muted/40 p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setVuePresences("classe")}
-                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`cursor-pointer rounded px-2 py-1 font-medium transition-colors sm:px-2.5 ${
                   vuePresences === "classe"
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -380,7 +388,7 @@ export function DashboardWorkspace({
               <button
                 type="button"
                 onClick={() => setVuePresences("specialite")}
-                className={`cursor-pointer rounded px-2.5 py-1 font-medium transition-colors ${
+                className={`cursor-pointer rounded px-2 py-1 font-medium transition-colors sm:px-2.5 ${
                   vuePresences === "specialite"
                     ? "bg-card text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -390,7 +398,7 @@ export function DashboardWorkspace({
               </button>
             </div>
           </CardHeader>
-          <CardContent className="h-72 w-full min-w-0">
+          <CardContent className="h-52 w-full min-w-0 sm:h-64 lg:h-72">
             {(vuePresences === "classe"
               ? data.presences.parClasse
               : data.presences.parClasseSpecialite
@@ -401,6 +409,7 @@ export function DashboardWorkspace({
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
+                  margin={{ top: 6, right: 8, left: -12, bottom: 0 }}
                   data={
                     vuePresences === "classe"
                       ? data.presences.parClasse
@@ -414,9 +423,9 @@ export function DashboardWorkspace({
                     interval={0}
                     angle={vuePresences === "specialite" ? -25 : 0}
                     textAnchor={vuePresences === "specialite" ? "end" : "middle"}
-                    height={vuePresences === "specialite" ? 55 : 30}
+                    height={vuePresences === "specialite" ? 52 : 28}
                   />
-                  <YAxis domain={[0, 100]} tick={AXE_TICK} />
+                  <YAxis domain={[0, 100]} width={34} tick={AXE_TICK} />
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
                   <Bar dataKey="tauxPresence" name="Taux de présence (%)" radius={[4, 4, 0, 0]}>
                     {(vuePresences === "classe"
@@ -443,14 +452,14 @@ export function DashboardWorkspace({
       </div>
 
       {/* Statistiques complémentaires */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
         {/* Répartition par sexe */}
         <Card>
           <CardHeader>
             <CardTitle>Répartition par sexe</CardTitle>
             <CardDescription>Ensemble des apprenants de l&apos;année</CardDescription>
           </CardHeader>
-          <CardContent className="h-56 w-full min-w-0">
+          <CardContent className="h-44 w-full min-w-0 sm:h-56">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -459,7 +468,7 @@ export function DashboardWorkspace({
                   nameKey="libelle"
                   cx="50%"
                   cy="50%"
-                  outerRadius={72}
+                  outerRadius="68%"
                   label
                 >
                   <Cell fill={VERT_CRECK} />

@@ -317,7 +317,7 @@ export function MatieresTab({
                   if (!valide) setFiltreSpecialite("TOUTES");
                 }
               }}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
               {CLASSES_SOCLES.map((c) => (
@@ -330,7 +330,7 @@ export function MatieresTab({
               aria-label="Filtrer par spécialité"
               value={filtreSpecialite}
               onChange={(e) => setFiltreSpecialite(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les spécialités</option>
               {aTroncCommun && (
@@ -347,6 +347,7 @@ export function MatieresTab({
                 type="button"
                 onClick={ouvrirCreation}
                 disabled={departements.length === 0}
+                className="w-full sm:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 Nouvelle matière

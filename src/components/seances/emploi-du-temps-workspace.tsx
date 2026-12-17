@@ -170,11 +170,11 @@ export function EmploiDuTempsWorkspace({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Emploi du temps</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Emploi du temps</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Année scolaire{" "}
             <span className="font-medium text-foreground">{anneeLibelle}</span> · Emploi du
             temps type défini par les créneaux horaires (identique chaque semaine)
@@ -204,7 +204,7 @@ export function EmploiDuTempsWorkspace({
       </div>
 
       {/* Filtres */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap">
         <select
           aria-label="Filtrer par classe"
           value={filtreClasse}
@@ -222,7 +222,7 @@ export function EmploiDuTempsWorkspace({
               if (!valide) setFiltreSpecialite("TOUTES");
             }
           }}
-          className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+          className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:text-sm lg:w-auto lg:px-3"
         >
           <option value="TOUTES">Toutes les classes</option>
           {CLASSES_SOCLES.map((c) => (
@@ -236,7 +236,7 @@ export function EmploiDuTempsWorkspace({
           aria-label="Filtrer par spécialité"
           value={filtreSpecialite}
           onChange={(e) => setFiltreSpecialite(e.target.value)}
-          className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+          className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:text-sm lg:w-auto lg:px-3"
         >
           <option value="TOUTES">Toutes les spécialités</option>
           <option value={FILTRE_TRONC_COMMUN}>Tronc commun</option>
@@ -251,7 +251,7 @@ export function EmploiDuTempsWorkspace({
           aria-label="Filtrer par enseignant"
           value={filtreEnseignant}
           onChange={(e) => setFiltreEnseignant(e.target.value)}
-          className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+          className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:text-sm lg:w-auto lg:px-3"
         >
           <option value="TOUS">Tous les enseignants</option>
           {enseignants.map((e) => (
@@ -265,7 +265,7 @@ export function EmploiDuTempsWorkspace({
           aria-label="Filtrer par département"
           value={filtreDepartement}
           onChange={(e) => setFiltreDepartement(e.target.value)}
-          className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+          className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:text-sm lg:w-auto lg:px-3"
         >
           <option value="TOUS">Tous les départements</option>
           {departements.map((d) => (
@@ -277,8 +277,9 @@ export function EmploiDuTempsWorkspace({
       </div>
 
       {/* Grille double entrée : Classe & Spécialité × Jours de la semaine */}
-      <div className="overflow-x-auto rounded-lg border bg-card shadow-xs">
-        <table className="w-full min-w-[860px] border-collapse text-xs">
+      <div className="w-full min-w-0 overflow-hidden rounded-lg border bg-card shadow-xs">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[780px] border-collapse text-xs">
           <thead>
             <tr className="border-b bg-muted/60">
               <th className="sticky left-0 z-20 min-w-[78px] border-r bg-muted/95 px-3 py-2.5 text-left font-semibold uppercase tracking-wide text-foreground backdrop-blur-xs">
@@ -366,6 +367,7 @@ export function EmploiDuTempsWorkspace({
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Modal d'aperçu avant génération PDF / Excel */}

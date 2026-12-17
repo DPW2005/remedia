@@ -31,7 +31,7 @@ export function AdminNav({ role }: { role: Role }) {
   const visibles = ONGLETS_ADMIN.filter((t) => aPermission(role, t.permission));
 
   return (
-    <div className="border-b pb-3">
+    <div className="w-full min-w-0 border-b pb-3">
       <nav aria-label="Onglets d'administration" className="flex flex-wrap gap-1.5">
         {visibles.map((tab) => {
           const actif = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
@@ -40,7 +40,7 @@ export function AdminNav({ role }: { role: Role }) {
               key={tab.href}
               href={tab.href}
               className={cn(
-                "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
+                "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors sm:px-3 sm:py-1.5 sm:text-sm",
                 actif
                   ? "border-primary bg-primary text-primary-foreground shadow-xs"
                   : "bg-card text-foreground/80 hover:bg-accent hover:text-foreground",

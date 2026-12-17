@@ -160,15 +160,15 @@ export function TuteursWorkspace({ tuteurs }: { tuteurs: TuteurDto[] }) {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Tuteurs</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Tuteurs</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Parents et responsables légaux des apprenants ({tuteurs.length} enregistrés).
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <Button
             type="button"
             variant="outline"
@@ -195,7 +195,7 @@ export function TuteursWorkspace({ tuteurs }: { tuteurs: TuteurDto[] }) {
         data={tuteurs}
         searchPlaceholder="Rechercher un tuteur (nom, téléphone, quartier)..."
         toolbarExtra={
-          <Button type="button" onClick={ouvrirCreation}>
+          <Button type="button" onClick={ouvrirCreation} className="w-full sm:w-auto">
             <Plus className="h-4 w-4" />
             Nouveau tuteur
           </Button>

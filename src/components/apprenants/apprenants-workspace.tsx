@@ -293,16 +293,16 @@ export function ApprenantsWorkspace({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Apprenants</h1>
-          <p className="text-sm text-muted-foreground">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Apprenants</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Année {anneeLibelle} · {apprenants.length} apprenant(s) enregistré(s)
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" asChild>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <Button type="button" variant="outline" asChild className="col-span-2 sm:col-span-1">
             <Link href="/apprenants/badges">
               <IdCard className="h-4 w-4" />
               Gérer les badges
@@ -363,7 +363,7 @@ export function ApprenantsWorkspace({
                   }
                 }
               }}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
               {CLASSES_SOCLES.map((c) => (
@@ -376,7 +376,7 @@ export function ApprenantsWorkspace({
               aria-label="Filtrer par spécialité"
               value={filtreSpecialite}
               onChange={(e) => setFiltreSpecialite(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les spécialités</option>
               {specialitesDisponibles.map((spec) => (
@@ -389,7 +389,7 @@ export function ApprenantsWorkspace({
               aria-label="Filtrer par établissement"
               value={filtreEtablissement}
               onChange={(e) => setFiltreEtablissement(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUS">Tous les établissements</option>
               {etablissementsDisponibles.map((etab) => (
@@ -402,7 +402,7 @@ export function ApprenantsWorkspace({
               aria-label="Filtrer par statut"
               value={filtreStatut}
               onChange={(e) => setFiltreStatut(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUS">Tous les statuts</option>
               <option value="ACTIF">Actifs</option>
@@ -413,14 +413,14 @@ export function ApprenantsWorkspace({
               aria-label="Filtrer par statut de badge"
               value={filtreBadge}
               onChange={(e) => setFiltreBadge(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUS">Badges : tous</option>
               <option value="SANS">Sans badge</option>
               <option value="AVEC">Badge produit</option>
             </select>
             {!lectureSeule && (
-              <Button type="button" onClick={ouvrirInscription}>
+              <Button type="button" onClick={ouvrirInscription} className="w-full sm:w-auto">
                 <Plus className="h-4 w-4" />
                 Inscrire un apprenant
               </Button>

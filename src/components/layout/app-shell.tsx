@@ -198,21 +198,21 @@ export function AppShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip bg-background lg:flex-row">
       {/* Barre latérale ordinateur */}
-      <aside className="no-print hidden w-64 shrink-0 border-r bg-card p-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
+      <aside className="no-print hidden w-60 shrink-0 border-r bg-card p-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto xl:w-64">
         <SidebarNav pathname={pathname} utilisateur={utilisateur} />
       </aside>
 
       {/* Zone principale */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 w-full flex-1 flex-col">
         {/* En-tête mobile et barre d'informations */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-card/95 px-4 backdrop-blur-xs">
-          <div className="flex items-center gap-2 lg:hidden">
+        <header className="no-print sticky top-0 z-30 flex h-12 w-full items-center justify-between gap-2 border-b bg-card/95 px-2.5 backdrop-blur-xs sm:h-14 sm:gap-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 lg:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Ouvrir le menu">
-                  <Menu className="h-5 w-5" />
+                <Button variant="outline" size="icon" aria-label="Ouvrir le menu" className="shrink-0">
+                  <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-72 p-3">
@@ -224,25 +224,25 @@ export function AppShell({
                 />
               </SheetContent>
             </Sheet>
-            <RemediaLogo compact />
+            <RemediaLogo compact className="min-w-0" />
           </div>
 
-          <div className="hidden items-center gap-2 text-sm text-muted-foreground lg:flex">
-            <span className="font-medium text-foreground">{APP_IDENTITY.nom}</span>
+          <div className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground lg:flex xl:text-sm">
+            <span className="truncate font-medium text-foreground">{APP_IDENTITY.nom}</span>
             <span>·</span>
-            <span>{APP_IDENTITY.sousTitre}</span>
+            <span className="truncate">{APP_IDENTITY.sousTitre}</span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex shrink-0 items-center gap-1.5 text-xs sm:gap-2">
             {anneesScolaires.length > 0 ? (
-              <label className="flex items-center gap-1.5">
-                <span className="hidden text-muted-foreground sm:inline">Année :</span>
+              <label className="flex items-center gap-1 sm:gap-1.5">
+                <span className="hidden text-muted-foreground md:inline">Année :</span>
                 <select
                   aria-label="Sélectionner l'année scolaire"
                   value={anneeSelectionneeId ?? ""}
                   disabled={enCoursAnnee}
                   onChange={(e) => handleChangerAnnee(e.target.value)}
-                  className="h-8 rounded-md border border-input bg-secondary px-2 text-xs font-medium text-secondary-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="h-8 max-w-[7.25rem] rounded-md border border-input bg-secondary px-1.5 text-xs font-medium text-secondary-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:max-w-none sm:px-2"
                 >
                   {anneesScolaires.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -254,16 +254,16 @@ export function AppShell({
             ) : (
               <Badge variant="secondary">Année : Non définie</Badge>
             )}
-            <Badge variant="outline" className="hidden sm:inline-flex">
+            <Badge variant="outline" className="hidden md:inline-flex">
               {LIBELLE_ROLE[utilisateur.role]}
             </Badge>
             <ThemeToggle />
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <main className="min-w-0 w-full flex-1 p-2.5 sm:p-4 lg:p-6">{children}</main>
 
-        <footer className="no-print border-t bg-card px-4 py-3 text-center text-xs text-muted-foreground">
+        <footer className="no-print border-t bg-card px-3 py-2.5 text-center text-[11px] text-muted-foreground sm:px-4 sm:py-3 sm:text-xs">
           {APP_IDENTITY.nom} — {APP_IDENTITY.signature}
         </footer>
       </div>
