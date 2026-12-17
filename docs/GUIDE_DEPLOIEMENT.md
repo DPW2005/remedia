@@ -245,25 +245,71 @@ docker exec -it remedia-app /app/scripts/restore.sh /backups/<fichier_avant_maj>
 
 ---
 
-## 11. Version test sur Vercel
+## 11. Déploiement à distance pour test (Vercel + PostgreSQL hébergé)
 
-Pour déployer une version de démonstration en ligne sur Vercel :
+Cette procédure permet de déployer Remedia sur **Vercel** avec une base **PostgreSQL** hébergée (**Neon** ou **Supabase**) et d'y créer l'administrateur initial.
 
-1. Créez une base PostgreSQL hébergée (**Neon** ou **Supabase**).
-2. Importez le dépôt privé `remedia` dans Vercel.
-3. Configurez les variables d'environnement dans Vercel :
-   - `DATABASE_URL` : URL PostgreSQL de Neon/Supabase
-   - `AUTH_SECRET` : secret aléatoire 32+ caractères
-   - `AUTH_URL` : URL Vercel (ex. `https://remedia-demo.vercel.app`)
-   - `COOKIE_SECURE` : `true`
-   - `DEPLOYMENT_TARGET` : `vercel`
-   - `TZ` : `Africa/Douala`
-4. Appliquez les migrations et le seed depuis votre poste avec `DATABASE_URL` pointant vers la base hébergée :
-   ```powershell
-   npx prisma migrate deploy
-   npm run prisma:seed
-   ```
-5. **Limites sur Vercel** : les sauvegardes locales (`pg_dump`), la synchronisation Google Drive (OAuth et `rclone`) et la mise à jour du logo par téléversement sont automatiquement désactivées (message explicite affiché).
+### Étape A — Créer la base de données PostgreSQL (Neon ou Supabase)
+
+- **Option 1 : Neon (recommandé pour Vercel, sans configuration de pooler complexe)**
+  1. Créez un compte sur [neon.tech](https://neon.tech) → **New Project** (nom `remedia-test`, région Europe/Frankfurt ou Paris).
+  2. Dans **Connection Details**, sélectionnez **Connection string** (format `postgresql://...@...neon.tech/neondb?sslmode=require`) et copiez-la : ce sera votre `DATABASE_URL`.
+- **Option 2 : Supabase**
+  1. Créez un projet sur [supabase.com](https://supabase.com).
+  2. Allez dans **Connect** (en haut) → **URI** :
+     - Pour **Vercel (`DATABASE_URL` runtime)** : utilisez l'URI **Transaction pooler** (port `6543`, avec `?pgbouncer=true`).
+     - Pour **exécuter les migrations depuis votre PC (`prisma migrate deploy`)** : utilisez temporairement l'URI **Session pooler** (port `5432`) ou **Direct connection**.
+
+### Étape B — Pousser votre code sur GitHub (dépôt privé)
+
+Assurez-vous de **ne jamais committer `.env`** (vérifiez avec `git status`) et poussez votre branche sur GitHub (`git push origin <votre-branche>`).
+
+### Étape C — Appliquer les migrations et créer l'administrateur de départ
+
+Depuis votre PC Windows (dans le dossier du projet), utilisez un terminal PowerShell dédié (les variables définies ici ne modifient pas votre `.env` local) :
+
+```powershell
+# 1. Pointer temporairement vers la base distante (Direct / Session 5432 pour Supabase, ou l'URL Neon)
+$env:DATABASE_URL="postgresql://UTILISATEUR:MOT_DE_PASSE@HOTE:5432/BASE?sslmode=require"
+
+# 2. Appliquer toutes les migrations Prisma sur la base distante
+npx prisma migrate deploy
+
+# 3. Définir l'administrateur de départ
+$env:SEED_ADMIN_IDENTIFIANT="admin"
+$env:SEED_ADMIN_PASSWORD="MonMotDePasseFort123!"
+$env:SEED_ADMIN_NOM="ADMIN"
+$env:SEED_ADMIN_PRENOM="CCRN"
+
+# 4a. Initialiser UNIQUEMENT l'administrateur de départ + paramètres par défaut + année scolaire courante :
+$env:SEED_ADMIN_ONLY="true"
+npm run prisma:seed
+
+# OU 4b. Si vous voulez à la place toutes les données de démonstration (103 apprenants, cours, notes...) :
+# $env:SEED_ADMIN_ONLY="false"
+# npm run prisma:seed
+```
+
+> À la première connexion avec `SEED_ADMIN_ONLY="true"`, Remedia demande automatiquement à l'administrateur de personnaliser son mot de passe.
+
+### Étape D — Créer et configurer le projet sur Vercel
+
+1. Connectez-vous sur [vercel.com](https://vercel.com) → **Add New… → Project** → importez votre dépôt GitHub privé `remedia` (`Framework Preset : Next.js`).
+2. **Avant de cliquer sur Deploy**, dépliez **Environment Variables** et ajoutez (pour `Production`, et `Preview` si souhaité) :
+   - `DATABASE_URL` = l'URL PostgreSQL hébergée (pour Supabase, celle du **Transaction pooler** port `6543` avec `?pgbouncer=true&sslmode=require`)
+   - `AUTH_SECRET` = chaîne aléatoire de 32+ caractères (générable sur Windows avec `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`)
+   - `AUTH_URL` = l'URL de votre projet Vercel (ex. `https://remedia-test.vercel.app`)
+   - `COOKIE_SECURE` = `true` *(obligatoire en HTTPS sur Vercel)*
+   - `DEPLOYMENT_TARGET` = `vercel`
+   - `TZ` = `Africa/Douala`
+3. Laissez **Build Command** (`npm run build` qui exécute `prisma generate && next build`) et **Install Command** (`npm install`) par défaut, puis cliquez sur **Deploy**. *(Lors d’un tout premier build après changement de schéma Prisma sur un projet Vercel existant, utilisez éventuellement **Redeploy** avec **Use existing Build Cache** décoché.)*
+4. Une fois le déploiement terminé, copiez l'URL réelle attribuée par Vercel (ex. `https://remedia-xxxx.vercel.app`). Si elle diffère de la valeur saisie en étape 2, mettez à jour `AUTH_URL` dans **Vercel → Settings → Environment Variables**, puis cliquez sur **Redeploy**.
+
+### Étape E — Vérification à distance & limites Vercel
+
+1. Ouvrez `https://<votre-url>.vercel.app/api/health` : la réponse JSON doit afficher `"statut": "ok"`.
+2. Ouvrez `https://<votre-url>.vercel.app/connexion` et connectez-vous avec `admin` et le mot de passe défini à l'étape C.
+3. **Limites sur Vercel** : le système de fichiers étant éphémère en serverless, les sauvegardes locales (`pg_dump`), la synchronisation Google Drive et le téléversement du logo depuis **Paramètres** sont volontairement désactivés sur Vercel (remplacez `public/logo.png` dans Git si besoin). Tous les modules métier (Apprenants, Badges PDF, Tuteurs, Cours, Séances, Examens, Rapports PDF/Excel) fonctionnent normalement.
 
 ---
 

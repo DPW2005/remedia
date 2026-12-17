@@ -5,7 +5,7 @@
   "description": "Remedia — Gestion des cours de remise à niveau (CCRN · CRECK — COMTI)",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
