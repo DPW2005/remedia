@@ -4,6 +4,7 @@ import {
   type ApprenantPassageDto,
 } from "@/components/admin/annee-scolaire-workspace";
 import { exigerPermissionServeur } from "@/lib/auth-server";
+import { extraireClasseEtSpecialite } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { formatDateIsoUtc } from "@/lib/services/seances.service";
@@ -30,19 +31,28 @@ export default async function AdminAnneeScolairePage() {
     }),
     prisma.apprenant.findMany({
       where: { ...NON_SUPPRIME, statut: StatutApprenant.ACTIF },
-      orderBy: [{ classe: "asc" }, { nom: "asc" }],
-      select: { id: true, nom: true, prenom: true, classe: true, anneeScolaireId: true },
+      orderBy: [{ classe: "asc" }, { specialite: "asc" }, { nom: "asc" }],
+      select: {
+        id: true,
+        nom: true,
+        prenom: true,
+        classe: true,
+        specialite: true,
+        anneeScolaireId: true,
+      },
     }),
   ]);
 
   const parAnnee: Record<string, ApprenantPassageDto[]> = {};
   for (const a of apprenantsActifs) {
     const list = parAnnee[a.anneeScolaireId] ?? [];
+    const norm = extraireClasseEtSpecialite(classeVersLibelle(a.classe), a.specialite);
     list.push({
       id: a.id,
       nom: a.nom,
       prenom: a.prenom,
-      classeActuelle: classeVersLibelle(a.classe),
+      classeActuelle: norm.classe,
+      specialiteActuelle: norm.specialite,
     });
     parAnnee[a.anneeScolaireId] = list;
   }

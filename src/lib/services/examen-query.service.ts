@@ -1,15 +1,25 @@
 import { StatutApprenant } from "@prisma/client";
-import { getClassesSuiviesParApprenant, type ClasseNom } from "@/lib/constants";
+import {
+  apprenantSuitMatiere,
+  CLASSES_SOCLES,
+  extraireClasseEtSpecialite,
+  formaterClasseSpecialite,
+  normaliserSpecialite,
+  SPECIALITES_PAR_CLASSE_SOCLE,
+  type ClasseNom,
+  type ClasseSocleNom,
+} from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import { getParametres } from "@/lib/parametres";
 import {
   classeVersLibelle,
-  libelleVersClasse,
   NON_SUPPRIME,
   prisma,
+  whereApprenantsPourClasseCours,
 } from "@/lib/prisma";
 import {
   calculerResultatsExamenClasse,
+  calculerStatsResultatsExamen,
   type LigneResultatExamen,
   type MatiereResultatInput,
 } from "./notes.service";
@@ -22,7 +32,10 @@ export interface ResultatsExamenClasseComplet {
     dateFinFr: string;
     anneeLibelle: string;
   };
-  classe: ClasseNom;
+  classe: ClasseSocleNom;
+  specialite: string | null;
+  classeAffichee: string;
+  specialitesParClasse: Record<ClasseSocleNom, string[]>;
   seuilAdmission: number;
   matieres: MatiereResultatInput[];
   lignes: LigneResultatExamen[];
@@ -37,8 +50,12 @@ export interface ResultatsExamenClasseComplet {
 
 export async function chargerResultatsExamenParClasse(
   examenId: string,
-  classe: ClasseNom,
+  classeBrute: ClasseNom,
+  specialiteBrute?: string | null,
+  options?: { remplacerManquantesParZero?: boolean },
 ): Promise<ResultatsExamenClasseComplet | null> {
+  const { classe, specialite } = extraireClasseEtSpecialite(classeBrute, specialiteBrute);
+
   const examen = await prisma.examen.findFirst({
     where: { id: examenId, ...NON_SUPPRIME },
     include: {
@@ -55,9 +72,16 @@ export async function chargerResultatsExamenParClasse(
 
   if (!examen) return null;
 
-  const classesSuivies = new Set(getClassesSuiviesParApprenant(classe));
   const evaluationsClasse = examen.evaluations
-    .filter((ev) => classesSuivies.has(classeVersLibelle(ev.coursPlanifie.matiere.classe)))
+    .filter((ev) =>
+      apprenantSuitMatiere(
+        { classe, specialite },
+        {
+          classe: classeVersLibelle(ev.coursPlanifie.matiere.classe),
+          specialite: ev.coursPlanifie.matiere.specialite,
+        },
+      ),
+    )
     .sort((a, b) =>
       a.coursPlanifie.matiere.nom.localeCompare(b.coursPlanifie.matiere.nom, "fr"),
     );
@@ -68,15 +92,68 @@ export async function chargerResultatsExamenParClasse(
     coefficient: Number(ev.coursPlanifie.matiere.coefficient),
   }));
 
-  const apprenants = await prisma.apprenant.findMany({
-    where: {
-      ...NON_SUPPRIME,
-      anneeScolaireId: examen.anneeScolaireId,
-      statut: StatutApprenant.ACTIF,
-      classe: libelleVersClasse(classe),
-    },
-    orderBy: [{ nom: "asc" }, { prenom: "asc" }],
-  });
+  const [apprenants, couplesAnnee] = await Promise.all([
+    prisma.apprenant.findMany({
+      where: {
+        ...NON_SUPPRIME,
+        anneeScolaireId: examen.anneeScolaireId,
+        statut: StatutApprenant.ACTIF,
+        ...whereApprenantsPourClasseCours(classe, specialite),
+      },
+      orderBy: [{ nom: "asc" }, { prenom: "asc" }],
+    }),
+    prisma.apprenant.findMany({
+      where: {
+        ...NON_SUPPRIME,
+        anneeScolaireId: examen.anneeScolaireId,
+        statut: StatutApprenant.ACTIF,
+      },
+      select: { classe: true, specialite: true },
+    }),
+  ]);
+
+  // Recense toutes les spécialités (prédéfinies + personnalisées) disponibles par classe socle
+  const mapSpec = new Map<ClasseSocleNom, Map<string, string>>();
+  for (const cl of CLASSES_SOCLES) {
+    const m = new Map<string, string>();
+    for (const s of SPECIALITES_PAR_CLASSE_SOCLE[cl]) {
+      m.set(s.toUpperCase(), s);
+    }
+    mapSpec.set(cl, m);
+  }
+  const ajouterCoupleSpec = (clRaw: ClasseNom, spRaw?: string | null) => {
+    const ex = extraireClasseEtSpecialite(clRaw, spRaw);
+    const norm = normaliserSpecialite(ex.specialite);
+    if (!norm) return;
+    const m = mapSpec.get(ex.classe);
+    if (!m) return;
+    const cle = norm.toUpperCase();
+    if (!m.has(cle)) m.set(cle, norm);
+  };
+  for (const c of couplesAnnee) {
+    ajouterCoupleSpec(classeVersLibelle(c.classe), c.specialite);
+  }
+  for (const ev of examen.evaluations) {
+    ajouterCoupleSpec(
+      classeVersLibelle(ev.coursPlanifie.matiere.classe),
+      ev.coursPlanifie.matiere.specialite,
+    );
+  }
+  if (specialite) {
+    ajouterCoupleSpec(classe, specialite);
+  }
+
+  const specialitesParClasse = Object.fromEntries(
+    CLASSES_SOCLES.map((cl) => {
+      const m = mapSpec.get(cl)!;
+      const baseSet = new Set(SPECIALITES_PAR_CLASSE_SOCLE[cl].map((s) => s.toUpperCase()));
+      const base = Array.from(m.values()).filter((s) => baseSet.has(s.toUpperCase()));
+      const custom = Array.from(m.values())
+        .filter((s) => !baseSet.has(s.toUpperCase()))
+        .sort((a, b) => a.localeCompare(b, "fr"));
+      return [cl, [...base, ...custom]];
+    }),
+  ) as Record<ClasseSocleNom, string[]>;
 
   const notesIndex = new Map<string, Record<string, number | null>>();
   for (const ev of evaluationsClasse) {
@@ -91,18 +168,17 @@ export async function chargerResultatsExamenParClasse(
   const lignes = calculerResultatsExamenClasse({
     matieres,
     seuilAdmission: parametres.seuil_admission,
+    remplacerManquantesParZero: options?.remplacerManquantesParZero,
     apprenants: apprenants.map((a) => ({
       id: a.id,
       nom: a.nom,
       prenom: a.prenom,
+      classeAffichee: formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite),
       notesParEvaluation: notesIndex.get(a.id) ?? {},
     })),
   });
 
-  const admis = lignes.filter((l) => l.decision === "Admis").length;
-  const refuses = lignes.filter((l) => l.decision === "Refusé").length;
-  const incomplets = lignes.filter((l) => l.incomplet).length;
-  const complets = admis + refuses;
+  const stats = calculerStatsResultatsExamen(lignes);
 
   return {
     examen: {
@@ -113,15 +189,12 @@ export async function chargerResultatsExamenParClasse(
       anneeLibelle: examen.anneeScolaire.libelle,
     },
     classe,
+    specialite,
+    classeAffichee: formaterClasseSpecialite(classe, specialite),
+    specialitesParClasse,
     seuilAdmission: parametres.seuil_admission,
     matieres,
     lignes,
-    stats: {
-      totalApprenants: lignes.length,
-      admis,
-      refuses,
-      incomplets,
-      tauxReussite: complets === 0 ? 0 : Math.round((admis / complets) * 1000) / 10,
-    },
+    stats,
   };
 }

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { CLASSES_LISTE } from "@/lib/constants";
+import {
+  CLASSES_SOCLES,
+  CRENEAU_FIXE_DEBUT,
+  CRENEAU_FIXE_FIN,
+  estJourCreneauFixe,
+  normaliserSpecialite,
+} from "@/lib/constants";
 import { heureEnMinutes } from "@/lib/dates";
 
 const regexHeure = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -26,9 +32,18 @@ export const matiereSchema = z.object({
   id: z.string().optional(),
   nom: z.string().trim().min(2, "Le nom de la matière est requis.").max(80),
   departementId: z.string().trim().min(1, "Veuillez choisir un département."),
-  classe: z.enum(CLASSES_LISTE, {
-    errorMap: () => ({ message: "Veuillez choisir une classe valide." }),
+  classe: z.enum(CLASSES_SOCLES, {
+    errorMap: () => ({
+      message: "Veuillez choisir une classe valide (3ème, PS, PA4, TS ou TA4).",
+    }),
   }),
+  specialite: z
+    .string()
+    .trim()
+    .max(60, "La spécialité est trop longue.")
+    .optional()
+    .nullable()
+    .transform((v) => normaliserSpecialite(v)),
   coefficient: z.coerce
     .number()
     .positive("Le coefficient doit être strictement positif.")
@@ -62,7 +77,23 @@ export const creneauSchema = z
       .regex(regexHeure, "Format d'heure de fin invalide (HH:mm)."),
     salle: z.string().trim().max(50, "Nom de salle trop long.").optional().nullable(),
   })
-  .refine((v) => heureEnMinutes(v.heureFin) > heureEnMinutes(v.heureDebut), {
-    path: ["heureFin"],
-    message: "L'heure de fin doit être strictement postérieure à l'heure de début.",
+  .superRefine((v, ctx) => {
+    if (heureEnMinutes(v.heureFin) <= heureEnMinutes(v.heureDebut)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["heureFin"],
+        message: "L'heure de fin doit être strictement postérieure à l'heure de début.",
+      });
+    }
+    if (
+      estJourCreneauFixe(v.jourSemaine) &&
+      (v.heureDebut !== CRENEAU_FIXE_DEBUT || v.heureFin !== CRENEAU_FIXE_FIN)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["heureDebut"],
+        message:
+          "Pour Lundi, Mardi, Jeudi et Vendredi, le créneau est fixé de 16:00 à 18:00.",
+      });
+    }
   });

@@ -4,10 +4,11 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertTriangle, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Eye, FileSpreadsheet, FileText, IdCard, Pencil, Plus, Trash2 } from "lucide-react";
 import { StatutApprenant } from "@prisma/client";
 import { toast } from "sonner";
 import { supprimerApprenantAction } from "@/actions/apprenants";
+import { ApercuExportDialog } from "@/components/shared/apercu-export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, SortableHeader } from "@/components/ui/data-table";
@@ -19,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CLASSES_LISTE } from "@/lib/constants";
+import { CLASSES_SOCLES } from "@/lib/constants";
 import { ApprenantFormDialog } from "./apprenant-form-dialog";
 import type { ApprenantDto, TuteurDto } from "./types";
 
@@ -50,7 +51,11 @@ export function ApprenantsWorkspace({
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const [filtreClasse, setFiltreClasse] = useState("TOUTES");
+  const [filtreSpecialite, setFiltreSpecialite] = useState("TOUTES");
+  const [filtreEtablissement, setFiltreEtablissement] = useState("TOUS");
   const [filtreStatut, setFiltreStatut] = useState("TOUS");
+  const [filtreBadge, setFiltreBadge] = useState("TOUS");
+  const [apercuExport, setApercuExport] = useState<"pdf" | "xlsx" | null>(null);
 
   const [modalOuverte, setModalOuverte] = useState(false);
   const [apprenantEdit, setApprenantEdit] = useState<ApprenantDto | null>(null);
@@ -58,13 +63,50 @@ export function ApprenantsWorkspace({
 
   const lectureSeule = anneeCloturee && !estAdmin;
 
+  const specialitesDisponibles = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of apprenants) {
+      if (filtreClasse !== "TOUTES" && a.classe !== filtreClasse) continue;
+      const spec = a.specialite?.trim();
+      if (!spec) continue;
+      const cle = spec.toUpperCase();
+      if (!map.has(cle)) map.set(cle, spec);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "fr"));
+  }, [apprenants, filtreClasse]);
+
+  const etablissementsDisponibles = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const a of apprenants) {
+      const etab = a.etablissement.trim();
+      if (!etab) continue;
+      const cle = etab.toUpperCase();
+      if (!map.has(cle)) map.set(cle, etab);
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "fr"));
+  }, [apprenants]);
+
   const donneesFiltrees = useMemo(() => {
     return apprenants.filter((a) => {
       if (filtreClasse !== "TOUTES" && a.classe !== filtreClasse) return false;
+      if (
+        filtreSpecialite !== "TOUTES" &&
+        (a.specialite ?? "").toUpperCase() !== filtreSpecialite.toUpperCase()
+      ) {
+        return false;
+      }
+      if (
+        filtreEtablissement !== "TOUS" &&
+        a.etablissement.trim().toUpperCase() !== filtreEtablissement.toUpperCase()
+      ) {
+        return false;
+      }
       if (filtreStatut !== "TOUS" && a.statut !== filtreStatut) return false;
+      if (filtreBadge === "AVEC" && !a.aBadge) return false;
+      if (filtreBadge === "SANS" && a.aBadge) return false;
       return true;
     });
-  }, [apprenants, filtreClasse, filtreStatut]);
+  }, [apprenants, filtreClasse, filtreSpecialite, filtreEtablissement, filtreStatut, filtreBadge]);
 
   function ouvrirInscription() {
     setApprenantEdit(null);
@@ -110,7 +152,7 @@ export function ApprenantsWorkspace({
         ),
       },
       {
-        accessorFn: (row) => `${row.nom} ${row.prenom}`,
+        accessorFn: (row) => `${row.nom} ${row.prenom} ${row.etablissement}`,
         id: "nomComplet",
         header: ({ column }) => (
           <SortableHeader
@@ -138,6 +180,22 @@ export function ApprenantsWorkspace({
           />
         ),
         cell: ({ row }) => <Badge variant="secondary">{row.original.classe}</Badge>,
+      },
+      {
+        accessorFn: (row) => row.specialite ?? "",
+        id: "specialite",
+        header: ({ column }) => (
+          <SortableHeader
+            label="Spécialité"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
+        cell: ({ row }) =>
+          row.original.specialite ? (
+            <Badge variant="outline">{row.original.specialite}</Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          ),
       },
       {
         accessorKey: "matriculeScolaire",
@@ -180,6 +238,21 @@ export function ApprenantsWorkspace({
         },
       },
       {
+        accessorKey: "aBadge",
+        header: ({ column }) => (
+          <SortableHeader
+            label="Badge"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
+        cell: ({ row }) =>
+          row.original.aBadge ? (
+            <Badge variant="success">Produit</Badge>
+          ) : (
+            <Badge variant="outline">Non produit</Badge>
+          ),
+      },
+      {
         id: "actions",
         header: "Actions",
         cell: ({ row }) => (
@@ -220,12 +293,40 @@ export function ApprenantsWorkspace({
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Apprenants</h1>
-        <p className="text-sm text-muted-foreground">
-          Année {anneeLibelle} · {apprenants.length} apprenant(s) enregistré(s)
-        </p>
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Apprenants</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Année {anneeLibelle} · {apprenants.length} apprenant(s) enregistré(s)
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <Button type="button" variant="outline" asChild className="col-span-2 sm:col-span-1">
+            <Link href="/apprenants/badges">
+              <IdCard className="h-4 w-4" />
+              Gérer les badges
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setApercuExport("pdf")}
+            disabled={donneesFiltrees.length === 0}
+          >
+            <FileText className="h-4 w-4" />
+            Exporter PDF
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setApercuExport("xlsx")}
+            disabled={donneesFiltrees.length === 0}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Exporter Excel
+          </Button>
+        </div>
       </div>
 
       {anneeCloturee && (
@@ -242,19 +343,58 @@ export function ApprenantsWorkspace({
       <DataTable
         columns={columns}
         data={donneesFiltrees}
-        searchPlaceholder="Rechercher par ID, nom, matricule, tuteur..."
+        searchPlaceholder="Rechercher par ID, nom, établissement, matricule, tuteur..."
         toolbarExtra={
           <>
             <select
               aria-label="Filtrer par classe"
               value={filtreClasse}
-              onChange={(e) => setFiltreClasse(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              onChange={(e) => {
+                const nextClasse = e.target.value;
+                setFiltreClasse(nextClasse);
+                if (nextClasse !== "TOUTES" && filtreSpecialite !== "TOUTES") {
+                  const encorePresente = apprenants.some(
+                    (a) =>
+                      a.classe === nextClasse &&
+                      (a.specialite ?? "").toUpperCase() === filtreSpecialite.toUpperCase(),
+                  );
+                  if (!encorePresente) {
+                    setFiltreSpecialite("TOUTES");
+                  }
+                }
+              }}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
-              {CLASSES_LISTE.map((c) => (
+              {CLASSES_SOCLES.map((c) => (
                 <option key={c} value={c}>
                   {c}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrer par spécialité"
+              value={filtreSpecialite}
+              onChange={(e) => setFiltreSpecialite(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
+            >
+              <option value="TOUTES">Toutes les spécialités</option>
+              {specialitesDisponibles.map((spec) => (
+                <option key={spec} value={spec}>
+                  {spec}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrer par établissement"
+              value={filtreEtablissement}
+              onChange={(e) => setFiltreEtablissement(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
+            >
+              <option value="TOUS">Tous les établissements</option>
+              {etablissementsDisponibles.map((etab) => (
+                <option key={etab} value={etab}>
+                  {etab}
                 </option>
               ))}
             </select>
@@ -262,15 +402,25 @@ export function ApprenantsWorkspace({
               aria-label="Filtrer par statut"
               value={filtreStatut}
               onChange={(e) => setFiltreStatut(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUS">Tous les statuts</option>
               <option value="ACTIF">Actifs</option>
               <option value="SUSPENDU">Suspendus</option>
               <option value="EXCLU">Exclus</option>
             </select>
+            <select
+              aria-label="Filtrer par statut de badge"
+              value={filtreBadge}
+              onChange={(e) => setFiltreBadge(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
+            >
+              <option value="TOUS">Badges : tous</option>
+              <option value="SANS">Sans badge</option>
+              <option value="AVEC">Badge produit</option>
+            </select>
             {!lectureSeule && (
-              <Button type="button" onClick={ouvrirInscription}>
+              <Button type="button" onClick={ouvrirInscription} className="w-full sm:w-auto">
                 <Plus className="h-4 w-4" />
                 Inscrire un apprenant
               </Button>
@@ -313,6 +463,38 @@ export function ApprenantsWorkspace({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ApercuExportDialog
+        format={apercuExport}
+        onClose={() => setApercuExport(null)}
+        titreDocument="Liste des apprenants"
+        sousTitreDocument={`Année ${anneeLibelle} · ${donneesFiltrees.length} apprenant(s)`}
+        metaInfo={`Filtres : Classe=${filtreClasse} · Spécialité=${filtreSpecialite} · Étab=${filtreEtablissement} · Statut=${filtreStatut} · Badge=${filtreBadge}`}
+        urlTelechargement={`/api/exports/apprenants?format=${apercuExport ?? "xlsx"}&classe=${encodeURIComponent(filtreClasse)}&specialite=${encodeURIComponent(filtreSpecialite)}&etablissement=${encodeURIComponent(filtreEtablissement)}&statut=${encodeURIComponent(filtreStatut)}&badge=${encodeURIComponent(filtreBadge)}`}
+        nomFichierFallback={`remedia_apprenants_${anneeLibelle}.${apercuExport ?? "xlsx"}`}
+        entetes={[
+          "ID",
+          "Nom & Prénom",
+          "Classe",
+          "Spécialité",
+          "Établissement",
+          "Matricule",
+          "Statut",
+          "A son badge",
+        ]}
+        lignes={donneesFiltrees.map((a) => ({
+          key: a.id,
+          cellules: [
+            a.id,
+            `${a.nom} ${a.prenom}`,
+            a.classe,
+            a.specialite ?? "—",
+            a.etablissement,
+            a.matriculeScolaire ?? "—",
+            a.statut,
+            a.aBadge ? "Oui" : "Non",
+          ],
+        }))}
+      />
     </div>
   );
 }

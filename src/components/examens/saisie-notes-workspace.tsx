@@ -3,21 +3,35 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, FileSpreadsheet, FileText, Save } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpDown,
+  FileSpreadsheet,
+  FileText,
+  Save,
+} from "lucide-react";
 import { toast } from "sonner";
 import { enregistrerNotesEvaluationAction } from "@/actions/examens";
+import { ApercuExportDialog } from "@/components/shared/apercu-export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { ClasseNom } from "@/lib/constants";
-import { calculerStatsEvaluation } from "@/lib/services/notes.service";
+import {
+  calculerStatsEvaluation,
+  trierApprenantsEvaluation,
+  type TriSaisieNotes,
+} from "@/lib/services/notes.service";
 
 export interface ApprenantNoteDto {
   id: string;
   nom: string;
   prenom: string;
   classe: ClasseNom;
+  classeAffichee?: string;
   noteInitiale: number | null;
 }
 
@@ -32,6 +46,7 @@ export function SaisieNotesWorkspace({
     examenNom: string;
     matiereNom: string;
     classe: ClasseNom;
+    classeAffichee?: string;
     coefficient: number;
     enseignantNomComplet: string;
   };
@@ -41,6 +56,22 @@ export function SaisieNotesWorkspace({
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const [erreur, setErreur] = useState<string | null>(null);
+  const [apercuFormat, setApercuFormat] = useState<"pdf" | "xlsx" | null>(null);
+  const [tri, setTri] = useState<TriSaisieNotes>("nom_asc");
+
+  const apprenantsTries = useMemo(
+    () => trierApprenantsEvaluation(apprenants, tri),
+    [apprenants, tri],
+  );
+
+  function basculerTri(colonne: "nom" | "id") {
+    setTri((prev) => {
+      if (colonne === "id") {
+        return prev === "id_asc" ? "id_desc" : "id_asc";
+      }
+      return prev === "nom_asc" ? "nom_desc" : "nom_asc";
+    });
+  }
 
   const [valeurs, setValeurs] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -58,6 +89,20 @@ export function SaisieNotesWorkspace({
       return Number.isFinite(n) ? n : null;
     });
     return calculerStatsEvaluation(nums);
+  }, [apprenants, valeurs]);
+
+  const statsEnregistrees = useMemo(
+    () => calculerStatsEvaluation(apprenants.map((a) => a.noteInitiale)),
+    [apprenants],
+  );
+
+  const modificationsNonEnregistrees = useMemo(() => {
+    return apprenants.some((a) => {
+      const brutActuel = (valeurs[a.id] ?? "").replace(",", ".").trim();
+      const numActuel = brutActuel === "" ? null : Number(brutActuel);
+      if (numActuel === null && a.noteInitiale === null) return false;
+      return numActuel !== a.noteInitiale;
+    });
   }, [apprenants, valeurs]);
 
   function enregistrer(e: React.FormEvent) {
@@ -92,7 +137,8 @@ export function SaisieNotesWorkspace({
           </Button>
           <div>
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              {evaluation.matiereNom} ({evaluation.classe}) — {evaluation.examenNom}
+              {evaluation.matiereNom} ({evaluation.classeAffichee ?? evaluation.classe}) —{" "}
+              {evaluation.examenNom}
             </h1>
             <p className="text-sm text-muted-foreground">
               Coeff. {evaluation.coefficient} · {evaluation.enseignantNomComplet} · Laisser vide
@@ -102,17 +148,23 @@ export function SaisieNotesWorkspace({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <a href={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=pdf`}>
-              <FileText className="h-4 w-4" />
-              Export PDF
-            </a>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setApercuFormat("pdf")}
+          >
+            <FileText className="h-4 w-4" />
+            Export PDF
           </Button>
-          <Button asChild variant="outline" size="sm">
-            <a href={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=xlsx`}>
-              <FileSpreadsheet className="h-4 w-4" />
-              Export Excel
-            </a>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setApercuFormat("xlsx")}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Export Excel
           </Button>
         </div>
       </div>
@@ -172,20 +224,58 @@ export function SaisieNotesWorkspace({
                 Valeurs autorisées de 0 à 20 (décimales acceptées).
               </CardDescription>
             </div>
-            {!lectureSeule && apprenants.length > 0 && (
-              <Button type="submit" disabled={enCours}>
-                <Save className="h-4 w-4" />
-                {enCours ? "Enregistrement..." : "Enregistrer les notes"}
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Trier les apprenants"
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={tri.startsWith("id_") ? "secondary" : "outline"}
+                  onClick={() => basculerTri("id")}
+                >
+                  {tri === "id_asc" ? (
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  ) : tri === "id_desc" ? (
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                  Trier par ID
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={tri.startsWith("nom_") ? "secondary" : "outline"}
+                  onClick={() => basculerTri("nom")}
+                >
+                  {tri === "nom_asc" ? (
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  ) : tri === "nom_desc" ? (
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  ) : (
+                    <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                  Trier par Nom
+                </Button>
+              </div>
+              {!lectureSeule && apprenants.length > 0 && (
+                <Button type="submit" disabled={enCours}>
+                  <Save className="h-4 w-4" />
+                  {enCours ? "Enregistrement..." : "Enregistrer les notes"}
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="divide-y p-0">
-            {apprenants.length === 0 ? (
+            {apprenantsTries.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">
                 Aucun apprenant actif inscrit dans les classes concernées.
               </p>
             ) : (
-              apprenants.map((a) => (
+              apprenantsTries.map((a) => (
                 <div
                   key={a.id}
                   className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -196,7 +286,7 @@ export function SaisieNotesWorkspace({
                     </p>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span className="font-mono">{a.id}</span>
-                      <Badge variant="outline">{a.classe}</Badge>
+                      <Badge variant="outline">{a.classeAffichee ?? a.classe}</Badge>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -221,6 +311,47 @@ export function SaisieNotesWorkspace({
           </CardContent>
         </Card>
       </form>
+
+      <ApercuExportDialog
+        format={apercuFormat}
+        onClose={() => setApercuFormat(null)}
+        titreDocument={`Notes — ${evaluation.matiereNom} (${evaluation.classeAffichee ?? evaluation.classe})`}
+        sousTitreDocument={`${evaluation.examenNom} · Coeff. ${evaluation.coefficient} · Enseignant : ${evaluation.enseignantNomComplet}`}
+        metaInfo={`${apprenants.length} apprenant(s) · ${
+          apercuFormat === "pdf" ? "Format A4 Portrait" : "Feuille « Notes évaluation »"
+        }`}
+        urlTelechargement={`/api/exports/evaluation?evaluationId=${evaluation.id}&format=${apercuFormat ?? "pdf"}&tri=${tri}`}
+        nomFichierFallback={`remedia_evaluation_${evaluation.id}.${apercuFormat ?? "pdf"}`}
+        entetes={["ID", "Nom & Prénom", "Classe", "Note / 20"]}
+        lignes={apprenantsTries.map((a) => ({
+          key: a.id,
+          cellules: [
+            a.id,
+            `${a.nom} ${a.prenom}`,
+            a.classeAffichee ?? a.classe,
+            a.noteInitiale !== null ? a.noteInitiale.toFixed(2) : "Manquante",
+          ],
+        }))}
+        resumeBas={
+          apercuFormat === "pdf"
+            ? [
+                `Notes saisies : ${statsEnregistrees.saisies} / ${apprenants.length}`,
+                `Moyenne : ${
+                  statsEnregistrees.moyenne !== null
+                    ? `${statsEnregistrees.moyenne.toFixed(2)} / 20`
+                    : "—"
+                }`,
+                `Min : ${statsEnregistrees.min !== null ? statsEnregistrees.min.toFixed(2) : "—"}`,
+                `Max : ${statsEnregistrees.max !== null ? statsEnregistrees.max.toFixed(2) : "—"}`,
+              ]
+            : undefined
+        }
+        avertissement={
+          modificationsNonEnregistrees
+            ? "Des modifications saisies à l'écran ne sont pas encore enregistrées. Cliquez sur « Enregistrer les notes » avant d'exporter pour qu'elles apparaissent dans le fichier."
+            : null
+        }
+      />
     </div>
   );
 }

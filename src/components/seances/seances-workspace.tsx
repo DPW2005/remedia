@@ -6,19 +6,14 @@ import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { StatutSeance } from "@prisma/client";
 import {
-  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
-  FileSpreadsheet,
-  FileText,
   Pencil,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  genererSeancesAction,
-  modifierSeanceAction,
-  supprimerSeanceAction,
-} from "@/actions/seances";
+import { modifierSeanceAction, supprimerSeanceAction } from "@/actions/seances";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, SortableHeader } from "@/components/ui/data-table";
@@ -33,13 +28,21 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { CLASSES_LISTE, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_SOCLES,
+  correspondFiltreCoursClasseSpecialite,
+  FILTRE_TRONC_COMMUN,
+  formaterClasseSpecialite,
+  listerSpecialitesPourCours,
+  type ClasseSocleNom,
+} from "@/lib/constants";
 
 export interface SeanceDto {
   id: string;
   coursPlanifieId: string;
   matiereNom: string;
-  classe: ClasseNom;
+  classe: ClasseSocleNom;
+  specialite: string | null;
   enseignantNomComplet: string;
   dateIso: string;
   dateFr: string;
@@ -49,11 +52,6 @@ export interface SeanceDto {
   statut: StatutSeance;
   motifAnnulation: string | null;
   nbPresences: number;
-}
-
-export interface OptionCoursSeance {
-  id: string;
-  label: string;
 }
 
 const BADGE_STATUT_SEANCE: Record<
@@ -68,34 +66,40 @@ const BADGE_STATUT_SEANCE: Record<
 
 export function SeancesWorkspace({
   seances,
-  coursOptions,
   anneeLibelle,
-  anneeScolaireId,
   anneeCloturee,
   estAdmin,
-  dateAujourdHuiIso,
+  lundiFr,
+  dimancheFr,
+  semaineLundiIso,
+  semainePrecedenteIso,
+  semaineSuivanteIso,
+  semaineAujourdHuiIso,
+  filtreClasseInitial,
+  filtreSpecialiteInitial,
+  filtreStatutInitial,
 }: {
   seances: SeanceDto[];
-  coursOptions: OptionCoursSeance[];
   anneeLibelle: string;
-  anneeScolaireId: string;
   anneeCloturee: boolean;
   estAdmin: boolean;
-  dateAujourdHuiIso: string;
+  lundiFr: string;
+  dimancheFr: string;
+  semaineLundiIso: string;
+  semainePrecedenteIso: string;
+  semaineSuivanteIso: string;
+  semaineAujourdHuiIso: string;
+  filtreClasseInitial: string;
+  filtreSpecialiteInitial: string;
+  filtreStatutInitial: string;
 }) {
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const lectureSeule = anneeCloturee && !estAdmin;
 
-  const [filtreClasse, setFiltreClasse] = useState("TOUTES");
-  const [filtreStatut, setFiltreStatut] = useState("TOUS");
-
-  // Modal génération
-  const [modalGenOuverte, setModalGenOuverte] = useState(false);
-  const [genDebut, setGenDebut] = useState(dateAujourdHuiIso);
-  const [genFin, setGenFin] = useState(dateAujourdHuiIso);
-  const [genCoursId, setGenCoursId] = useState("TOUS");
-  const [erreurGen, setErreurGen] = useState<string | null>(null);
+  const [filtreClasse, setFiltreClasse] = useState(filtreClasseInitial);
+  const [filtreSpecialite, setFiltreSpecialite] = useState(filtreSpecialiteInitial);
+  const [filtreStatut, setFiltreStatut] = useState(filtreStatutInitial);
 
   // Modal édition
   const [seanceEdit, setSeanceEdit] = useState<SeanceDto | null>(null);
@@ -110,46 +114,27 @@ export function SeancesWorkspace({
   // Suppression
   const [aSupprimer, setASupprimer] = useState<SeanceDto | null>(null);
 
-  // Modal export présences par période
-  const [modalExportOuverte, setModalExportOuverte] = useState(false);
-  const [expDebut, setExpDebut] = useState(dateAujourdHuiIso);
-  const [expFin, setExpFin] = useState(dateAujourdHuiIso);
-  const [expClasse, setExpClasse] = useState("TOUTES");
+  const { aTroncCommun, specialites: specialitesDisponibles } = useMemo(
+    () => listerSpecialitesPourCours(seances, filtreClasse),
+    [seances, filtreClasse],
+  );
 
   const donneesFiltrees = useMemo(() => {
     return seances.filter((s) => {
-      if (filtreClasse !== "TOUTES" && s.classe !== filtreClasse) return false;
+      if (!correspondFiltreCoursClasseSpecialite(s, filtreClasse, filtreSpecialite)) {
+        return false;
+      }
       if (filtreStatut !== "TOUS" && s.statut !== filtreStatut) return false;
       return true;
     });
-  }, [seances, filtreClasse, filtreStatut]);
+  }, [seances, filtreClasse, filtreSpecialite, filtreStatut]);
 
-  function ouvrirGeneration() {
-    setGenDebut(dateAujourdHuiIso);
-    setGenFin(dateAujourdHuiIso);
-    setGenCoursId("TOUS");
-    setErreurGen(null);
-    setModalGenOuverte(true);
-  }
-
-  function soumettreGeneration(e: React.FormEvent) {
-    e.preventDefault();
-    setErreurGen(null);
-    startTransition(async () => {
-      const res = await genererSeancesAction({
-        anneeScolaireId,
-        dateDebut: genDebut,
-        dateFin: genFin,
-        coursPlanifieId: genCoursId,
-      });
-      if (!res.ok) {
-        setErreurGen(res.erreur ?? "Génération impossible.");
-        return;
-      }
-      toast.success(res.message);
-      setModalGenOuverte(false);
-      router.refresh();
-    });
+  function construireUrlSemaine(semaineTarget: string): string {
+    const p = new URLSearchParams({ semaine: semaineTarget });
+    if (filtreClasse !== "TOUTES") p.set("classe", filtreClasse);
+    if (filtreSpecialite !== "TOUTES") p.set("specialite", filtreSpecialite);
+    if (filtreStatut !== "TOUS") p.set("statut", filtreStatut);
+    return `/seances?${p.toString()}`;
   }
 
   function ouvrirEdition(s: SeanceDto) {
@@ -238,8 +223,29 @@ export function SeancesWorkspace({
       },
       {
         accessorKey: "classe",
-        header: "Classe",
+        header: ({ column }) => (
+          <SortableHeader
+            label="Classe"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
         cell: ({ row }) => <Badge variant="secondary">{row.original.classe}</Badge>,
+      },
+      {
+        accessorFn: (row) => row.specialite ?? "Tronc commun",
+        id: "specialite",
+        header: ({ column }) => (
+          <SortableHeader
+            label="Spécialité"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
+        cell: ({ row }) =>
+          row.original.specialite ? (
+            <Badge variant="outline">{row.original.specialite}</Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground">Tronc commun</span>
+          ),
       },
       {
         accessorKey: "statut",
@@ -314,30 +320,87 @@ export function SeancesWorkspace({
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Séances & Appel</h1>
-        <p className="text-sm text-muted-foreground">
-          Année {anneeLibelle} · Génération à partir des créneaux, suivi et appel des présences
-        </p>
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Séances &amp; Appel</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Semaine du <span className="font-medium text-foreground">{lundiFr}</span> au{" "}
+            <span className="font-medium text-foreground">{dimancheFr}</span> ({anneeLibelle}) ·
+            Séances générées automatiquement depuis les créneaux
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={construireUrlSemaine(semainePrecedenteIso)}>
+              <ChevronLeft className="h-4 w-4" />
+              Précédente
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant={semaineLundiIso === semaineAujourdHuiIso ? "secondary" : "outline"}
+            size="sm"
+          >
+            <Link href={construireUrlSemaine(semaineAujourdHuiIso)}>Cette semaine</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href={construireUrlSemaine(semaineSuivanteIso)}>
+              Suivante
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <DataTable
         columns={columns}
         data={donneesFiltrees}
+        pageSize={25}
         searchPlaceholder="Rechercher par matière, enseignant, salle..."
+        emptyMessage="Aucune séance planifiée pour cette semaine."
         toolbarExtra={
           <>
             <select
               aria-label="Filtrer par classe"
               value={filtreClasse}
-              onChange={(e) => setFiltreClasse(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              onChange={(e) => {
+                const nextClasse = e.target.value;
+                setFiltreClasse(nextClasse);
+                if (filtreSpecialite !== "TOUTES") {
+                  const dispo = listerSpecialitesPourCours(seances, nextClasse);
+                  const valide =
+                    filtreSpecialite === FILTRE_TRONC_COMMUN
+                      ? dispo.aTroncCommun
+                      : dispo.specialites.some(
+                          (s) => s.toUpperCase() === filtreSpecialite.toUpperCase(),
+                        );
+                  if (!valide) setFiltreSpecialite("TOUTES");
+                }
+              }}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
-              {CLASSES_LISTE.map((c) => (
+              {CLASSES_SOCLES.map((c) => (
                 <option key={c} value={c}>
                   {c}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrer par spécialité"
+              value={filtreSpecialite}
+              onChange={(e) => setFiltreSpecialite(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
+            >
+              <option value="TOUTES">Toutes les spécialités</option>
+              {aTroncCommun && (
+                <option value={FILTRE_TRONC_COMMUN}>Tronc commun</option>
+              )}
+              {specialitesDisponibles.map((spec) => (
+                <option key={spec} value={spec}>
+                  {spec}
                 </option>
               ))}
             </select>
@@ -345,7 +408,7 @@ export function SeancesWorkspace({
               aria-label="Filtrer par statut"
               value={filtreStatut}
               onChange={(e) => setFiltreStatut(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUS">Tous les statuts</option>
               <option value="PLANIFIEE">Planifiée</option>
@@ -353,97 +416,9 @@ export function SeancesWorkspace({
               <option value="REPORTEE">Reportée</option>
               <option value="ANNULEE">Annulée</option>
             </select>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setModalExportOuverte(true)}
-            >
-              <FileText className="h-4 w-4" />
-              Exporter présences
-            </Button>
-            {!lectureSeule && (
-              <Button
-                type="button"
-                onClick={ouvrirGeneration}
-                disabled={coursOptions.length === 0}
-              >
-                <CalendarPlus className="h-4 w-4" />
-                Générer des séances
-              </Button>
-            )}
           </>
         }
       />
-
-      {/* Modal Génération idempotente */}
-      <Dialog open={modalGenOuverte} onOpenChange={setModalGenOuverte}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Générer des séances</DialogTitle>
-            <DialogDescription>
-              Crée les séances correspondant aux créneaux horaires sur la période choisie (sans
-              doublon si relancé).
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={soumettreGeneration} className="space-y-4">
-            {erreurGen && (
-              <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {erreurGen}
-              </p>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="gen-debut">Du</Label>
-                <Input
-                  id="gen-debut"
-                  type="date"
-                  value={genDebut}
-                  onChange={(e) => setGenDebut(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="gen-fin">Au</Label>
-                <Input
-                  id="gen-fin"
-                  type="date"
-                  value={genFin}
-                  onChange={(e) => setGenFin(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="gen-cours">Cours concerné</Label>
-              <select
-                id="gen-cours"
-                value={genCoursId}
-                onChange={(e) => setGenCoursId(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
-              >
-                <option value="TOUS">Tous les cours planifiés de l&apos;année</option>
-                {coursOptions.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setModalGenOuverte(false)}
-              >
-                Annuler
-              </Button>
-              <Button type="submit" disabled={enCours}>
-                {enCours ? "Génération..." : "Générer"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       {/* Modal Modification / Report / Annulation */}
       <Dialog open={Boolean(seanceEdit)} onOpenChange={(o) => !o && setSeanceEdit(null)}>
@@ -452,7 +427,7 @@ export function SeancesWorkspace({
             <DialogTitle>Modifier ou reporter la séance</DialogTitle>
             <DialogDescription>
               {seanceEdit
-                ? `${seanceEdit.matiereNom} (${seanceEdit.classe}) — ${seanceEdit.enseignantNomComplet}`
+                ? `${seanceEdit.matiereNom} (${formaterClasseSpecialite(seanceEdit.classe, seanceEdit.specialite)}) — ${seanceEdit.enseignantNomComplet}`
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -565,74 +540,6 @@ export function SeancesWorkspace({
               onClick={confirmerSuppression}
             >
               Supprimer
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Modal Export présences par période */}
-      <Dialog open={modalExportOuverte} onOpenChange={setModalExportOuverte}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Exporter les présences sur une période</DialogTitle>
-            <DialogDescription>
-              Génère une liste consolidée au format PDF ou Excel aux couleurs du CRECK.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="exp-deb">Du</Label>
-                <Input
-                  id="exp-deb"
-                  type="date"
-                  value={expDebut}
-                  onChange={(e) => setExpDebut(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="exp-fin">Au</Label>
-                <Input
-                  id="exp-fin"
-                  type="date"
-                  value={expFin}
-                  onChange={(e) => setExpFin(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="exp-classe">Classe (optionnel)</Label>
-              <select
-                id="exp-classe"
-                value={expClasse}
-                onChange={(e) => setExpClasse(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
-              >
-                <option value="TOUTES">Toutes les classes</option>
-                {CLASSES_LISTE.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" asChild>
-              <a
-                href={`/api/exports/presences?dateDebut=${expDebut}&dateFin=${expFin}&classe=${encodeURIComponent(expClasse)}&format=pdf`}
-              >
-                <FileText className="h-4 w-4" />
-                Télécharger PDF
-              </a>
-            </Button>
-            <Button type="button" asChild>
-              <a
-                href={`/api/exports/presences?dateDebut=${expDebut}&dateFin=${expFin}&classe=${encodeURIComponent(expClasse)}&format=xlsx`}
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                Télécharger Excel
-              </a>
             </Button>
           </DialogFooter>
         </DialogContent>

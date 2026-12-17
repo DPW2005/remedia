@@ -220,6 +220,7 @@ model Matiere {
   nom              String
   departementId    String
   classe           Classe
+  specialite       String?
   coefficient      Decimal   @db.Decimal(4, 2)
   anneeScolaireId  String
   deletedAt        DateTime?
@@ -232,7 +233,7 @@ model Matiere {
   anneeScolaire  AnneeScolaire   @relation(fields: [anneeScolaireId], references: [id])
   coursPlanifies CoursPlanifie[]
 
-  @@index([anneeScolaireId, classe, deletedAt])
+  @@index([anneeScolaireId, classe, specialite, deletedAt])
   @@index([departementId, deletedAt])
 }
 
@@ -332,12 +333,14 @@ model Apprenant {
   etablissement      String
   dateNaissance      DateTime        @db.Date
   classe             Classe
+  specialite         String?
   matriculeScolaire  String?
   malade             Boolean         @default(false)
   detailsMaladie     String?
   lieuResidence      String
   tuteurId           String?
   statut             StatutApprenant @default(ACTIF)
+  aBadge             Boolean         @default(false)
   dateEnregistrement DateTime        @default(now())
   anneeScolaireId    String
   deletedAt          DateTime?
@@ -352,7 +355,8 @@ model Apprenant {
   presences     Presence[]
   notes         Note[]
 
-  @@index([anneeScolaireId, classe, statut, deletedAt])
+  @@index([anneeScolaireId, classe, specialite, statut, deletedAt])
+  @@index([anneeScolaireId, aBadge, statut, deletedAt])
   @@index([tuteurId, deletedAt])
   @@index([nom, prenom, dateNaissance])
 }
@@ -362,6 +366,7 @@ model HistoriqueApprenant {
   apprenantId     String
   anneeScolaireId String
   classe          Classe
+  specialite      String?
   statut          StatutApprenant
   dateEffet       DateTime        @db.Date
   motif           String?

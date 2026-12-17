@@ -6,18 +6,12 @@ import { AlertTriangle, CheckCircle2, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { AnomalieDetectee, TypeAnomalie } from "@/lib/services/anomalies.service";
-
-const LIBELLES_TYPES: Record<TypeAnomalie, string> = {
-  SEANCE_SANS_APPEL: "Séances passées sans appel",
-  APPRENANT_SANS_TUTEUR: "Apprenants sans tuteur",
-  DOUBLON_APPRENANT: "Doublons possibles",
-  EVALUATION_INCOMPLETE: "Évaluations incomplètes",
-  ENSEIGNANT_SANS_CRENEAU: "Enseignants sans créneau",
-  COURS_SANS_CRENEAU: "Cours sans créneau",
-  CLASSE_SANS_COURS: "Classes actives sans cours",
-  MALADE_SANS_DETAILS: "Malades sans détails médicaux",
-};
+import {
+  GROUPES_TYPES_ANOMALIES,
+  LIBELLES_TYPES_ANOMALIES,
+  type AnomalieDetectee,
+  type TypeAnomalie,
+} from "@/lib/services/anomalies.service";
 
 export function AnomaliesWorkspace({
   anomalies,
@@ -27,15 +21,29 @@ export function AnomaliesWorkspace({
   anneeLibelle: string;
 }) {
   const [filtreType, setFiltreType] = useState("TOUS");
+  const [filtreGravite, setFiltreGravite] = useState("TOUTES");
+
+  const compteursParType = useMemo(() => {
+    const map = new Map<TypeAnomalie, number>();
+    for (const a of anomalies) {
+      map.set(a.type, (map.get(a.type) ?? 0) + 1);
+    }
+    return map;
+  }, [anomalies]);
+
+  const anomaliesParGravite = useMemo(() => {
+    if (filtreGravite === "TOUTES") return anomalies;
+    return anomalies.filter((a) => a.gravite === filtreGravite);
+  }, [anomalies, filtreGravite]);
 
   const filtrees = useMemo(() => {
-    if (filtreType === "TOUS") return anomalies;
-    return anomalies.filter((a) => a.type === filtreType);
-  }, [anomalies, filtreType]);
+    if (filtreType === "TOUS") return anomaliesParGravite;
+    return anomaliesParGravite.filter((a) => a.type === filtreType);
+  }, [anomaliesParGravite, filtreType]);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Détection des anomalies</h1>
           <p className="text-sm text-muted-foreground">
@@ -44,22 +52,46 @@ export function AnomaliesWorkspace({
           </p>
         </div>
 
-        <select
-          aria-label="Filtrer par type d'anomalie"
-          value={filtreType}
-          onChange={(e) => setFiltreType(e.target.value)}
-          className="h-10 rounded-md border border-input bg-card px-3 text-sm"
-        >
-          <option value="TOUS">Toutes les anomalies ({anomalies.length})</option>
-          {(Object.keys(LIBELLES_TYPES) as TypeAnomalie[]).map((t) => {
-            const count = anomalies.filter((a) => a.type === t).length;
-            return (
-              <option key={t} value={t}>
-                {LIBELLES_TYPES[t]} ({count})
-              </option>
-            );
-          })}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filtrer par gravité"
+            value={filtreGravite}
+            onChange={(e) => setFiltreGravite(e.target.value)}
+            className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+          >
+            <option value="TOUTES">Toutes les gravités ({anomalies.length})</option>
+            <option value="HAUTE">
+              Gravité haute ({anomalies.filter((a) => a.gravite === "HAUTE").length})
+            </option>
+            <option value="MOYENNE">
+              Gravité moyenne ({anomalies.filter((a) => a.gravite === "MOYENNE").length})
+            </option>
+            <option value="INFO">
+              Informations ({anomalies.filter((a) => a.gravite === "INFO").length})
+            </option>
+          </select>
+
+          <select
+            aria-label="Filtrer par type d'anomalie"
+            value={filtreType}
+            onChange={(e) => setFiltreType(e.target.value)}
+            className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+          >
+            <option value="TOUS">Toutes les anomalies ({anomalies.length})</option>
+            {GROUPES_TYPES_ANOMALIES.map((g) => (
+              <optgroup key={g.groupe} label={g.groupe}>
+                {g.types.map((t) => {
+                  const count = compteursParType.get(t) ?? 0;
+                  return (
+                    <option key={t} value={t}>
+                      {LIBELLES_TYPES_ANOMALIES[t]} ({count})
+                    </option>
+                  );
+                })}
+              </optgroup>
+            ))}
+          </select>
+        </div>
       </div>
 
       {filtrees.length === 0 ? (
@@ -85,12 +117,22 @@ export function AnomaliesWorkspace({
                       className={
                         a.gravite === "HAUTE"
                           ? "h-4 w-4 text-destructive"
-                          : "h-4 w-4 text-amber-600 dark:text-amber-400"
+                          : a.gravite === "INFO"
+                            ? "h-4 w-4 text-sky-600 dark:text-sky-400"
+                            : "h-4 w-4 text-amber-600 dark:text-amber-400"
                       }
                     />
                     <span className="font-semibold">{a.titre}</span>
-                    <Badge variant={a.gravite === "HAUTE" ? "destructive" : "warning"}>
-                      {LIBELLES_TYPES[a.type]}
+                    <Badge
+                      variant={
+                        a.gravite === "HAUTE"
+                          ? "destructive"
+                          : a.gravite === "INFO"
+                            ? "secondary"
+                            : "warning"
+                      }
+                    >
+                      {LIBELLES_TYPES_ANOMALIES[a.type]}
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">{a.description}</p>

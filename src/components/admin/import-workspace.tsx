@@ -247,7 +247,7 @@ export function ImportWorkspace({ anneeLibelle }: { anneeLibelle: string }) {
                         <TableCell className="font-mono text-xs">Ligne {v.ligne}</TableCell>
                         <TableCell className="text-sm">
                           {"etablissement" in v
-                            ? `${v.nom} ${v.prenom} · ${v.classe} · ${v.etablissement}`
+                            ? `${v.nom} ${v.prenom} · ${v.classe}${v.specialite ? ` ${v.specialite}` : ""} · ${v.etablissement}`
                             : "telephone" in v
                               ? `${v.nom} ${v.prenom} · ${v.telephone} (${v.lieuResidence})`
                               : `${v.apprenantId} · ${v.examenNom} / ${v.matiereNom} (${v.classe}) → ${v.valeur ?? "Manquante"}`}

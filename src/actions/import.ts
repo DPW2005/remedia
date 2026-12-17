@@ -5,7 +5,14 @@ import { StatutApprenant } from "@prisma/client";
 import { getAnneeScolaireCourante, verifierAnneeModifiable } from "@/lib/annee-scolaire";
 import { enregistrerLog } from "@/lib/audit";
 import { exigerPermissionServeur } from "@/lib/auth-server";
-import { genererProchainCodeApprenant } from "@/lib/id-generator";
+import {
+  formaterClasseSpecialite,
+  resoudreClasseEffectiveApprenant,
+} from "@/lib/constants";
+import {
+  extraireAnneeCodeApprenant,
+  genererProchainCodeApprenant,
+} from "@/lib/id-generator";
 import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import {
   lireLignesFeuilleExcel,
@@ -90,8 +97,17 @@ async function construireApercuDepuisFichier(
   const apprenantsIds = new Set(apprenants.map((a) => a.id));
   const evaluationsParCle = new Map<string, string>();
   for (const ev of evaluations) {
-    const cle = `${ev.examen.nom.trim().toUpperCase()}::${ev.coursPlanifie.matiere.nom.trim().toUpperCase()}::${classeVersLibelle(ev.coursPlanifie.matiere.classe).toUpperCase()}`;
-    evaluationsParCle.set(cle, ev.id);
+    const clBase = classeVersLibelle(ev.coursPlanifie.matiere.classe);
+    const spec = ev.coursPlanifie.matiere.specialite;
+    const prefixe = `${ev.examen.nom.trim().toUpperCase()}::${ev.coursPlanifie.matiere.nom.trim().toUpperCase()}::`;
+    evaluationsParCle.set(
+      `${prefixe}${formaterClasseSpecialite(clBase, spec).toUpperCase()}`,
+      ev.id,
+    );
+    evaluationsParCle.set(
+      `${prefixe}${resoudreClasseEffectiveApprenant(clBase, spec).toUpperCase()}`,
+      ev.id,
+    );
   }
 
   return validerLignesNotes(lignes, { apprenantsIds, evaluationsParCle });
@@ -172,7 +188,7 @@ export async function executerImportExcelAction(
     }
 
     const maintenant = new Date();
-    const anneeCode = annee.dateDebut.getUTCFullYear();
+    const anneeCode = extraireAnneeCodeApprenant(annee);
 
     await prisma.$transaction(async (tx) => {
       if (apercu.type === "TUTEURS") {
@@ -223,9 +239,11 @@ export async function executerImportExcelAction(
               sexe: a.sexe,
               dateNaissance: parseDateIsoUtc(a.dateNaissanceIso),
               classe: classePrisma,
+              specialite: a.specialite,
               etablissement: a.etablissement,
               matriculeScolaire: a.matriculeScolaire,
               lieuResidence: a.lieuResidence,
+              aBadge: a.aBadge,
               malade: a.malade,
               detailsMaladie: a.detailsMaladie,
               tuteurId,
@@ -240,6 +258,7 @@ export async function executerImportExcelAction(
               apprenantId: codeId,
               anneeScolaireId: annee.id,
               classe: classePrisma,
+              specialite: a.specialite,
               statut: StatutApprenant.ACTIF,
               dateEffet: maintenant,
               motif: "Import en masse Excel",

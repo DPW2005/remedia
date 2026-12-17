@@ -3,6 +3,7 @@ import {
   detecterConflitCreneau,
   type CreneauExistantPourControle,
 } from "@/lib/services/creneaux.service";
+import { creneauSchema, matiereSchema } from "@/lib/validators/pedagogie";
 
 const EXISTANTS: CreneauExistantPourControle[] = [
   {
@@ -145,5 +146,123 @@ describe("contrôle anti-chevauchement des créneaux horaires", () => {
       EXISTANTS,
     );
     expect(res.enConflit).toBe(false);
+  });
+
+  it("isole les spécialités personnalisées entre elles tout en partageant le tronc commun", () => {
+    const base: CreneauExistantPourControle[] = [
+      {
+        id: "cr-ch",
+        coursPlanifieId: "cours-ch",
+        jourSemaine: 1,
+        heureDebut: "16:00",
+        heureFin: "18:00",
+        salle: "Salle A1",
+        enseignantId: "ens-ch",
+        enseignantNomComplet: "NGA Brigitte",
+        classe: "3ème",
+        specialite: "Chinoise",
+        matiereNom: "Chinois",
+      },
+    ];
+
+    const conflitTronc = detecterConflitCreneau(
+      {
+        coursPlanifieId: "cours-tc",
+        jourSemaine: 1,
+        heureDebut: "16:00",
+        heureFin: "18:00",
+        salle: "Salle A2",
+        enseignantId: "ens-2",
+        classe: "3ème",
+        specialite: null,
+      },
+      base,
+    );
+    expect(conflitTronc.enConflit).toBe(true);
+    expect(conflitTronc.type).toBe("CLASSE");
+
+    const sansConflitAutreSpec = detecterConflitCreneau(
+      {
+        coursPlanifieId: "cours-it",
+        jourSemaine: 1,
+        heureDebut: "16:00",
+        heureFin: "18:00",
+        salle: "Salle A2",
+        enseignantId: "ens-2",
+        classe: "3ème",
+        specialite: "Italienne",
+      },
+      base,
+    );
+    expect(sansConflitAutreSpec.enConflit).toBe(false);
+  });
+});
+
+describe("validation des matières et des créneaux horaires", () => {
+  it("impose 16:00-18:00 sur Lundi, Mardi, Jeudi et Vendredi, et autorise d'autres horaires Mercredi, Samedi, Dimanche", () => {
+    for (const jour of [1, 2, 4, 5]) {
+      expect(
+        creneauSchema.safeParse({
+          coursPlanifieId: "c-1",
+          jourSemaine: jour,
+          heureDebut: "16:00",
+          heureFin: "18:00",
+        }).success,
+      ).toBe(true);
+
+      expect(
+        creneauSchema.safeParse({
+          coursPlanifieId: "c-1",
+          jourSemaine: jour,
+          heureDebut: "15:30",
+          heureFin: "17:30",
+        }).success,
+      ).toBe(false);
+    }
+
+    for (const jour of [3, 6, 7]) {
+      expect(
+        creneauSchema.safeParse({
+          coursPlanifieId: "c-1",
+          jourSemaine: jour,
+          heureDebut: "08:00",
+          heureFin: "10:00",
+        }).success,
+      ).toBe(true);
+    }
+  });
+
+  it("valide les matières par classe socle et spécialité (tronc commun ou spécialité)", () => {
+    expect(
+      matiereSchema.safeParse({
+        nom: "Mathématiques",
+        departementId: "dept-1",
+        classe: "3ème",
+        specialite: null,
+        coefficient: 4,
+        anneeScolaireId: "an-1",
+      }).success,
+    ).toBe(true);
+
+    const custom = matiereSchema.safeParse({
+      nom: "Chinois",
+      departementId: "dept-1",
+      classe: "3ème",
+      specialite: "Chinoise",
+      coefficient: 2,
+      anneeScolaireId: "an-1",
+    });
+    expect(custom.success).toBe(true);
+
+    expect(
+      matiereSchema.safeParse({
+        nom: "Allemand",
+        departementId: "dept-1",
+        classe: "3èmeALL",
+        specialite: "ALL",
+        coefficient: 2,
+        anneeScolaireId: "an-1",
+      }).success,
+    ).toBe(false);
   });
 });

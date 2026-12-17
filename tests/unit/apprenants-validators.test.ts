@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CLASSES_SOCLES } from "@/lib/constants";
 import { apprenantFormSchema, tuteurSchema } from "@/lib/validators/apprenants";
 
 describe("validation des formulaires apprenants et tuteurs", () => {
@@ -20,6 +21,7 @@ describe("validation des formulaires apprenants et tuteurs", () => {
       etablissement: "Lycée de Biyem-Assi",
       dateNaissance: "2009-05-14",
       classe: "3ème",
+      specialite: "ALL",
       matriculeScolaire: "",
       lieuResidence: "Kong",
       anneeScolaireId: "annee-1",
@@ -60,6 +62,7 @@ describe("validation des formulaires apprenants et tuteurs", () => {
       etablissement: "Collège Vogt",
       dateNaissance: "2008-11-02",
       classe: "PS",
+      specialite: "C",
       lieuResidence: "Nkolbisson",
       anneeScolaireId: "annee-1",
       malade: false,
@@ -72,5 +75,54 @@ describe("validation des formulaires apprenants et tuteurs", () => {
       },
     });
     expect(ok.success).toBe(true);
+  });
+
+  it("accepte les 5 classes socles avec spécialités prédéfinies ou personnalisées et refuse les anciennes classes composées", () => {
+    const base = {
+      nom: "OWONA",
+      prenom: "Clarisse",
+      sexe: "F",
+      etablissement: "Collège Vogt",
+      dateNaissance: "2008-11-02",
+      lieuResidence: "Nkolbisson",
+      anneeScolaireId: "annee-1",
+      malade: false,
+      modeTuteur: "AUCUN",
+    };
+
+    for (const classeComposee of ["3èmeALL", "3èmeESP", "PC", "PD", "PA4ALL", "TC", "TA4ESP"]) {
+      const res = apprenantFormSchema.safeParse({
+        ...base,
+        classe: classeComposee,
+        specialite: "ALL",
+      });
+      expect(res.success).toBe(false);
+    }
+
+    for (const classeValide of CLASSES_SOCLES) {
+      const res = apprenantFormSchema.safeParse({
+        ...base,
+        classe: classeValide,
+        specialite: "Chinoise",
+      });
+      expect(res.success).toBe(true);
+    }
+
+    const sansSpecialite = apprenantFormSchema.safeParse({
+      ...base,
+      classe: "PA4",
+      specialite: "   ",
+    });
+    expect(sansSpecialite.success).toBe(false);
+
+    const normalisee = apprenantFormSchema.safeParse({
+      ...base,
+      classe: "3ème",
+      specialite: "  esp ",
+    });
+    expect(normalisee.success).toBe(true);
+    if (normalisee.success) {
+      expect(normalisee.data.specialite).toBe("ESP");
+    }
   });
 });

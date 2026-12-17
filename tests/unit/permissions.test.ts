@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { Role } from "@prisma/client";
 import { aPermission, exigerPermission } from "@/lib/permissions";
 import { nettoyerMessageLog } from "@/lib/audit";
-import { formaterCodeApprenant } from "@/lib/id-generator";
+import {
+  extraireAnneeCodeApprenant,
+  formaterCodeApprenant,
+} from "@/lib/id-generator";
 
 describe("matrice de permissions Remedia", () => {
   it("autorise les opérations métier à UTILISATEUR mais bloque l'administration", () => {
@@ -49,7 +52,31 @@ describe("audit et identifiants structurés", () => {
   });
 
   it("formate correctement les codes apprenants structurés", () => {
-    expect(formaterCodeApprenant(2026, 1)).toBe("REM-2026-0001");
-    expect(formaterCodeApprenant(2026, 123)).toBe("REM-2026-0123");
+    expect(formaterCodeApprenant(2027, 1)).toBe("REM-2027-0001");
+    expect(formaterCodeApprenant(2027, 123)).toBe("REM-2027-0123");
+  });
+
+  it("extrait la deuxième année de l'année scolaire active pour les matricules", () => {
+    expect(
+      extraireAnneeCodeApprenant({
+        libelle: "2026-2027",
+        dateDebut: new Date("2026-09-07T00:00:00Z"),
+        dateFin: new Date("2027-06-30T00:00:00Z"),
+      }),
+    ).toBe(2027);
+    expect(
+      extraireAnneeCodeApprenant({
+        libelle: "2027-2028",
+        dateDebut: new Date("2027-09-06T00:00:00Z"),
+        dateFin: new Date("2028-06-30T00:00:00Z"),
+      }),
+    ).toBe(2028);
+    expect(
+      extraireAnneeCodeApprenant({
+        libelle: "Session Spéciale",
+        dateDebut: new Date("2027-01-10T00:00:00Z"),
+        dateFin: new Date("2027-12-20T00:00:00Z"),
+      }),
+    ).toBe(2027);
   });
 });

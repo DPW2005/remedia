@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { exigerPermissionServeur } from "@/lib/auth-server";
 import { verifierAnneeModifiable } from "@/lib/annee-scolaire";
 import { enregistrerLog } from "@/lib/audit";
-import { JOURS_SEMAINE } from "@/lib/constants";
+import { formaterClasseSpecialite, JOURS_SEMAINE } from "@/lib/constants";
 import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { verifierConflitsCreneauEnBase } from "@/lib/services/creneaux.service";
 import {
@@ -231,14 +231,17 @@ export async function enregistrerMatiereAction(donnees: unknown): Promise<Result
       return { ok: false, erreur: parsed.error.issues[0]?.message ?? "Données invalides." };
     }
 
-    const { id, nom, departementId, classe, coefficient, anneeScolaireId } = parsed.data;
+    const { id, nom, departementId, classe, specialite, coefficient, anneeScolaireId } =
+      parsed.data;
     await verifierAnneeModifiable(anneeScolaireId, user.role);
 
     const classePrisma = libelleVersClasse(classe);
+    const libelleClasse = formaterClasseSpecialite(classe, specialite);
     const doublon = await prisma.matiere.findFirst({
       where: {
         nom: { equals: nom, mode: "insensitive" },
         classe: classePrisma,
+        specialite: specialite ? { equals: specialite, mode: "insensitive" } : null,
         anneeScolaireId,
         ...NON_SUPPRIME,
         ...(id ? { NOT: { id } } : {}),
@@ -247,7 +250,7 @@ export async function enregistrerMatiereAction(donnees: unknown): Promise<Result
     if (doublon) {
       return {
         ok: false,
-        erreur: `La matière « ${nom} » existe déjà pour la classe ${classe} sur cette année scolaire.`,
+        erreur: `La matière « ${nom} » existe déjà pour « ${libelleClasse} » sur cette année scolaire.`,
       };
     }
 
@@ -257,14 +260,15 @@ export async function enregistrerMatiereAction(donnees: unknown): Promise<Result
 
       await prisma.matiere.update({
         where: { id },
-        data: { nom, departementId, classe: classePrisma, coefficient },
+        data: { nom, departementId, classe: classePrisma, specialite, coefficient },
       });
       await enregistrerLog({
         utilisateurId: user.id,
-        message: `Modification de la matière « ${nom} (${classe}) »`,
+        message: `Modification de la matière « ${nom} (${libelleClasse}) »`,
         api: "enregistrerMatiereAction",
       });
       revalidatePath("/cours");
+      revalidatePath("/emploi-du-temps");
       return { ok: true, message: "Matière mise à jour." };
     }
 
@@ -273,16 +277,18 @@ export async function enregistrerMatiereAction(donnees: unknown): Promise<Result
         nom,
         departementId,
         classe: classePrisma,
+        specialite,
         coefficient,
         anneeScolaireId,
       },
     });
     await enregistrerLog({
       utilisateurId: user.id,
-      message: `Création de la matière « ${nom} (${classe}) »`,
+      message: `Création de la matière « ${nom} (${libelleClasse}) »`,
       api: "enregistrerMatiereAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Matière créée." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -317,7 +323,7 @@ export async function supprimerMatiereAction(id: string): Promise<ResultatAction
     });
     await enregistrerLog({
       utilisateurId: user.id,
-      message: `Mise à la corbeille de la matière « ${mat.nom} (${classeVersLibelle(mat.classe)}) »`,
+      message: `Mise à la corbeille de la matière « ${mat.nom} (${formaterClasseSpecialite(classeVersLibelle(mat.classe), mat.specialite)}) »`,
       api: "supprimerMatiereAction",
     });
     revalidatePath("/cours");
@@ -367,7 +373,7 @@ export async function enregistrerCoursPlanifieAction(
     if (doublon) {
       return {
         ok: false,
-        erreur: `Un cours est déjà planifié pour « ${matiere.nom} (${classeVersLibelle(matiere.classe)}) » cette année.`,
+        erreur: `Un cours est déjà planifié pour « ${matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(matiere.classe), matiere.specialite)}) » cette année.`,
       };
     }
 
@@ -401,6 +407,7 @@ export async function enregistrerCoursPlanifieAction(
           enseignantId: c.coursPlanifie.enseignantId,
           enseignantNomComplet: `${c.coursPlanifie.enseignant.nom} ${c.coursPlanifie.enseignant.prenom}`,
           classe: classeVersLibelle(c.coursPlanifie.matiere.classe),
+          specialite: c.coursPlanifie.matiere.specialite,
           matiereNom: c.coursPlanifie.matiere.nom,
         }));
 
@@ -415,6 +422,7 @@ export async function enregistrerCoursPlanifieAction(
               salle: cr.salle,
               enseignantId,
               classe: classeVersLibelle(matiere.classe),
+              specialite: matiere.specialite,
             },
             existants,
           );
@@ -433,10 +441,11 @@ export async function enregistrerCoursPlanifieAction(
       });
       await enregistrerLog({
         utilisateurId: user.id,
-        message: `Modification du cours « ${matiere.nom} (${classeVersLibelle(matiere.classe)}) »`,
+        message: `Modification du cours « ${matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(matiere.classe), matiere.specialite)}) »`,
         api: "enregistrerCoursPlanifieAction",
       });
       revalidatePath("/cours");
+      revalidatePath("/emploi-du-temps");
       return { ok: true, message: "Cours mis à jour." };
     }
 
@@ -445,10 +454,11 @@ export async function enregistrerCoursPlanifieAction(
     });
     await enregistrerLog({
       utilisateurId: user.id,
-      message: `Création du cours « ${matiere.nom} (${classeVersLibelle(matiere.classe)}) » avec ${enseignant.nom} ${enseignant.prenom}`,
+      message: `Création du cours « ${matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(matiere.classe), matiere.specialite)}) » avec ${enseignant.nom} ${enseignant.prenom}`,
       api: "enregistrerCoursPlanifieAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Cours planifié créé." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -482,10 +492,11 @@ export async function supprimerCoursPlanifieAction(id: string): Promise<Resultat
 
     await enregistrerLog({
       utilisateurId: user.id,
-      message: `Mise à la corbeille du cours « ${cours.matiere.nom} (${classeVersLibelle(cours.matiere.classe)}) » et de ses créneaux`,
+      message: `Mise à la corbeille du cours « ${cours.matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(cours.matiere.classe), cours.matiere.specialite)}) » et de ses créneaux`,
       api: "supprimerCoursPlanifieAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Cours et créneaux associés déplacés dans la corbeille." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -540,10 +551,11 @@ export async function enregistrerCreneauAction(donnees: unknown): Promise<Result
       });
       await enregistrerLog({
         utilisateurId: user.id,
-        message: `Modification du créneau ${jourLibelle} ${heureDebut}-${heureFin} pour « ${cours.matiere.nom} (${classeVersLibelle(cours.matiere.classe)}) »`,
+        message: `Modification du créneau ${jourLibelle} ${heureDebut}-${heureFin} pour « ${cours.matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(cours.matiere.classe), cours.matiere.specialite)}) »`,
         api: "enregistrerCreneauAction",
       });
       revalidatePath("/cours");
+      revalidatePath("/emploi-du-temps");
       return { ok: true, message: "Créneau horaire mis à jour." };
     }
 
@@ -558,10 +570,11 @@ export async function enregistrerCreneauAction(donnees: unknown): Promise<Result
     });
     await enregistrerLog({
       utilisateurId: user.id,
-      message: `Ajout du créneau ${jourLibelle} ${heureDebut}-${heureFin} pour « ${cours.matiere.nom} (${classeVersLibelle(cours.matiere.classe)}) »`,
+      message: `Ajout du créneau ${jourLibelle} ${heureDebut}-${heureFin} pour « ${cours.matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(cours.matiere.classe), cours.matiere.specialite)}) »`,
       api: "enregistrerCreneauAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Créneau horaire ajouté." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };
@@ -593,6 +606,7 @@ export async function supprimerCreneauAction(id: string): Promise<ResultatAction
       api: "supprimerCreneauAction",
     });
     revalidatePath("/cours");
+    revalidatePath("/emploi-du-temps");
     return { ok: true, message: "Créneau déplacé dans la corbeille." };
   } catch (err) {
     return { ok: false, erreur: erreurInconnue(err) };

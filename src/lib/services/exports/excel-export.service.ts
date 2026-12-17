@@ -11,6 +11,12 @@ export interface ColonneTableauExport {
   width?: number;
 }
 
+export interface StyleLigneExcel {
+  fillArgb?: string;
+  fontColorArgb?: string;
+  bold?: boolean;
+}
+
 /**
  * Construit un classeur Excel (.xlsx) mis en forme aux couleurs du CRECK avec en-tête et pied Remedia.
  */
@@ -20,6 +26,7 @@ export async function genererClasseurExcel(params: {
   nomFeuille: string;
   colonnes: ColonneTableauExport[];
   lignes: Array<Record<string, string | number | null>>;
+  lignesStyles?: Array<StyleLigneExcel | undefined>;
 }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = `${APP_IDENTITY.nom} — ${APP_IDENTITY.signature}`;
@@ -65,6 +72,7 @@ export async function genererClasseurExcel(params: {
 
   params.lignes.forEach((ligne, idx) => {
     const r = ws.getRow(5 + idx);
+    const rowStyle = params.lignesStyles?.[idx];
     params.colonnes.forEach((col, colIdx) => {
       const cell = r.getCell(colIdx + 1);
       const val = ligne[col.key];
@@ -76,8 +84,16 @@ export async function genererClasseurExcel(params: {
         bottom: { style: "thin", color: { argb: "FFD5E2DA" } },
         right: { style: "thin", color: { argb: "FFD5E2DA" } },
       };
-      if (idx % 2 === 1) {
+      if (rowStyle?.fillArgb) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: rowStyle.fillArgb } };
+      } else if (idx % 2 === 1) {
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7FAF8" } };
+      }
+      if (rowStyle?.fontColorArgb || rowStyle?.bold) {
+        cell.font = {
+          ...(rowStyle.fontColorArgb ? { color: { argb: rowStyle.fontColorArgb } } : {}),
+          ...(rowStyle.bold ? { bold: true } : {}),
+        };
       }
     });
   });

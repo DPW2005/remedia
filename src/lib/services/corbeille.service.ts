@@ -1,3 +1,4 @@
+import { formaterClasseSpecialite } from "@/lib/constants";
 import { formaterDate, formaterDateHeure } from "@/lib/dates";
 import { getParametres } from "@/lib/parametres";
 import { classeVersLibelle, prisma } from "@/lib/prisma";
@@ -109,7 +110,7 @@ export async function listerCorbeille(): Promise<{
       id: a.id,
       type: "APPRENANT",
       typeLibelle: "Apprenant",
-      libelle: `${a.id} — ${a.nom} ${a.prenom} (${classeVersLibelle(a.classe)})`,
+      libelle: `${a.id} — ${a.nom} ${a.prenom} (${formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite)})`,
       auteur: auteurDe(a.deletedBy),
       deletedAtIso: a.deletedAt!.toISOString(),
       deletedAtFr: formaterDateHeure(a.deletedAt!),
@@ -161,7 +162,7 @@ export async function listerCorbeille(): Promise<{
       id: m.id,
       type: "MATIERE",
       typeLibelle: "Matière",
-      libelle: `${m.nom} (${classeVersLibelle(m.classe)})`,
+      libelle: `${m.nom} (${formaterClasseSpecialite(classeVersLibelle(m.classe), m.specialite)})`,
       auteur: auteurDe(m.deletedBy),
       deletedAtIso: m.deletedAt!.toISOString(),
       deletedAtFr: formaterDateHeure(m.deletedAt!),
@@ -174,7 +175,7 @@ export async function listerCorbeille(): Promise<{
       id: c.id,
       type: "COURS",
       typeLibelle: "Cours planifié",
-      libelle: `${c.matiere.nom} (${classeVersLibelle(c.matiere.classe)})`,
+      libelle: `${c.matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(c.matiere.classe), c.matiere.specialite)})`,
       auteur: auteurDe(c.deletedBy),
       deletedAtIso: c.deletedAt!.toISOString(),
       deletedAtFr: formaterDateHeure(c.deletedAt!),
@@ -239,7 +240,7 @@ export async function listerCorbeille(): Promise<{
       id: ev.id,
       type: "EVALUATION",
       typeLibelle: "Évaluation",
-      libelle: `${ev.examen.nom} — ${ev.coursPlanifie.matiere.nom} (${classeVersLibelle(ev.coursPlanifie.matiere.classe)})`,
+      libelle: `${ev.examen.nom} — ${ev.coursPlanifie.matiere.nom} (${formaterClasseSpecialite(classeVersLibelle(ev.coursPlanifie.matiere.classe), ev.coursPlanifie.matiere.specialite)})`,
       auteur: auteurDe(ev.deletedBy),
       deletedAtIso: ev.deletedAt!.toISOString(),
       deletedAtFr: formaterDateHeure(ev.deletedAt!),

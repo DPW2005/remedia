@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { StatutSeance } from "@prisma/client";
 import { getAnneeScolaireCourante } from "@/lib/annee-scolaire";
 import { exigerPermissionServeur } from "@/lib/auth-server";
+import { chargerDonneesEmploiDuTemps } from "@/lib/services/emploi-du-temps-query.service";
 import {
-  CLASSES_LISTE,
-  getClassesSuiviesParApprenant,
-  JOURS_SEMAINE,
-} from "@/lib/constants";
-import { formaterDate } from "@/lib/dates";
-import { classeVersLibelle, NON_SUPPRIME, prisma } from "@/lib/prisma";
-import {
-  getBornesSemaine,
-  jourSemaineIso,
-  parseDateIsoUtc,
-} from "@/lib/services/seances.service";
+  construireGrilleExportEdt,
+  construireLignesClasseSpecialiteEdt,
+} from "@/lib/services/emploi-du-temps.service";
 import { genererClasseurExcel } from "@/lib/services/exports/excel-export.service";
-import { genererTableauPdf } from "@/lib/services/exports/pdf-export.service";
+import { genererEmploiDuTempsPdf } from "@/lib/services/exports/pdf-export.service";
 
 export async function GET(req: NextRequest) {
   try {
@@ -31,94 +23,48 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const format = sp.get("format") === "xlsx" ? "xlsx" : "pdf";
-  const aujourdHui = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Douala",
-  }).format(new Date());
-  const semaineParam = sp.get("semaine");
-  const dateRef =
-    semaineParam && /^\d{4}-\d{2}-\d{2}$/.test(semaineParam) ? semaineParam : aujourdHui;
-
-  const bornes = getBornesSemaine(dateRef);
-  const debutUtc = parseDateIsoUtc(bornes.lundiIso);
-  const finUtc = parseDateIsoUtc(bornes.dimancheIso);
-
   const filtreClasse = sp.get("classe") ?? "TOUTES";
+  const filtreSpecialite = sp.get("specialite") ?? "TOUTES";
   const filtreEns = sp.get("enseignantId") ?? "TOUS";
   const filtreDept = sp.get("departementId") ?? "TOUS";
 
-  const seances = await prisma.seance.findMany({
-    where: {
-      ...NON_SUPPRIME,
-      anneeScolaireId: annee.id,
-      date: { gte: debutUtc, lte: finUtc },
-    },
-    include: {
-      coursPlanifie: {
-        include: {
-          matiere: { include: { departement: true } },
-          enseignant: true,
-        },
-      },
-    },
-    orderBy: [{ date: "asc" }, { heureDebut: "asc" }],
-  });
+  const { creneaux, couplesSupplementaires } = await chargerDonneesEmploiDuTemps(annee.id);
 
-  const filtrees = seances.filter((s) => {
-    if (filtreEns !== "TOUS" && s.coursPlanifie.enseignantId !== filtreEns) return false;
-    if (filtreDept !== "TOUS" && s.coursPlanifie.matiere.departementId !== filtreDept) {
-      return false;
-    }
+  const creneauxFiltres = creneaux.filter((c) => {
+    if (filtreEns !== "TOUS" && c.enseignantId !== filtreEns) return false;
+    if (filtreDept !== "TOUS" && c.departementId !== filtreDept) return false;
     return true;
   });
 
-  const aDimanche = filtrees.some((s) => jourSemaineIso(s.date) === 7);
-  const jours = bornes.joursDates.filter((j) => j.numero <= 6 || aDimanche);
-  const classes =
-    filtreClasse !== "TOUTES"
-      ? CLASSES_LISTE.filter((c) => c === filtreClasse)
-      : [...CLASSES_LISTE];
+  const lignes = construireLignesClasseSpecialiteEdt({
+    couplesSupplementaires,
+    filtreClasse,
+    filtreSpecialite,
+  });
+
+  const { jours, lignesFormatees } = construireGrilleExportEdt({
+    creneaux: creneauxFiltres,
+    lignes,
+  });
 
   const titre = `Emploi du temps hebdomadaire (${annee.libelle})`;
-  const sousTitre = `Semaine du ${formaterDate(debutUtc)} au ${formaterDate(parseDateIsoUtc(bornes.samediIso))}`;
-
-  const entetesJours = jours.map((j) => {
-    const lib = JOURS_SEMAINE.find((x) => x.numero === j.numero)?.libelle ?? `J${j.numero}`;
-    return `${lib}\n${formaterDate(parseDateIsoUtc(j.dateIso))}`;
-  });
-
-  const lignesGrille = classes.map((classe) => {
-    const suivies = new Set(getClassesSuiviesParApprenant(classe));
-    const cellules = jours.map((j) => {
-      const items = filtrees
-        .filter(
-          (s) =>
-            jourSemaineIso(s.date) === j.numero &&
-            suivies.has(classeVersLibelle(s.coursPlanifie.matiere.classe)),
-        )
-        .sort((a, b) => a.heureDebut.localeCompare(b.heureDebut));
-
-      if (items.length === 0) return "—";
-      return items
-        .map((s) => {
-          const base = `${s.heureDebut}-${s.heureFin} ${s.coursPlanifie.matiere.nom} (${s.coursPlanifie.enseignant.nom}${s.salle ? `, ${s.salle}` : ""})`;
-          return s.statut === StatutSeance.ANNULEE ? `[ANNULÉE] ${base}` : base;
-        })
-        .join("\n");
-    });
-    return { classe, cellules };
-  });
+  const sousTitre = "Emploi du temps type défini par les créneaux horaires";
 
   if (format === "xlsx") {
     const colonnes = [
-      { header: "Classe", key: "classe", width: 12 },
-      ...jours.map((j, idx) => ({
-        header: entetesJours[idx]!.replace("\n", " "),
+      { header: "Classe", key: "classe", width: 10 },
+      { header: "Spécialité", key: "specialite", width: 14 },
+      ...jours.map((j) => ({
+        header: j.libelle,
         key: `j${j.numero}`,
         width: 28,
       })),
     ];
-    const lignes = lignesGrille.map((row) => {
-      const obj: Record<string, string> = { classe: row.classe };
+    const lignesExcel = lignesFormatees.map((row) => {
+      const obj: Record<string, string> = {
+        classe: row.classe,
+        specialite: row.specialite,
+      };
       jours.forEach((j, idx) => {
         obj[`j${j.numero}`] = row.cellules[idx] ?? "—";
       });
@@ -129,30 +75,37 @@ export async function GET(req: NextRequest) {
       sousTitre,
       nomFeuille: "Emploi du temps",
       colonnes,
-      lignes,
+      lignes: lignesExcel,
     });
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="remedia_edt_${bornes.lundiIso}.xlsx"`,
+        "Content-Disposition": `attachment; filename="remedia_emploi_du_temps_${annee.libelle}.xlsx"`,
       },
     });
   }
 
-  const pdf = await genererTableauPdf({
-    titre,
+  const filtresActifs: string[] = [];
+  if (filtreClasse !== "TOUTES") filtresActifs.push(`Classe : ${filtreClasse}`);
+  if (filtreSpecialite !== "TOUTES") filtresActifs.push(`Spécialité : ${filtreSpecialite}`);
+  if (filtreEns !== "TOUS") filtresActifs.push("Filtré par enseignant");
+  if (filtreDept !== "TOUS") filtresActifs.push("Filtré par département");
+
+  const pdf = await genererEmploiDuTempsPdf({
+    anneeLibelle: annee.libelle,
     sousTitre,
-    orientation: "landscape",
-    entetes: ["Classe", ...entetesJours],
-    largeurs: [48, ...jours.map(() => "*")],
-    lignes: lignesGrille.map((r) => [r.classe, ...r.cellules]),
+    filtresResume:
+      filtresActifs.length > 0 ? `Filtres appliqués : ${filtresActifs.join(" · ")}` : undefined,
+    jours,
+    lignes,
+    creneaux: creneauxFiltres,
   });
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="remedia_edt_${bornes.lundiIso}.pdf"`,
+      "Content-Disposition": `attachment; filename="remedia_emploi_du_temps_${annee.libelle}.pdf"`,
     },
   });
 }

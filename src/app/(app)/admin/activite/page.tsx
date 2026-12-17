@@ -16,16 +16,18 @@ export default async function AdminActivitePage() {
     getAnneeScolaireCourante(),
   ]);
 
-  const { parJour, parUtilisateur, retardsAppel } = await chargerStatistiquesActivite({
+  const { parJour, parUtilisateur, retardsAppel, synthese } = await chargerStatistiquesActivite({
     anneeScolaireId: annee?.id ?? null,
     delaiRetardHeures: parametres.delai_retard_appel_heures,
   });
 
   return (
     <ActiviteWorkspace
+      anneeLibelle={annee?.libelle ?? null}
       parJour={parJour}
       parUtilisateur={parUtilisateur}
       retardsAppel={retardsAppel}
+      synthese={synthese}
       delaiRetardHeures={parametres.delai_retard_appel_heures}
     />
   );

@@ -24,7 +24,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CLASSES_LISTE, JOURS_SEMAINE } from "@/lib/constants";
+import {
+  CLASSES_SOCLES,
+  correspondFiltreCoursClasseSpecialite,
+  CRENEAU_FIXE_DEBUT,
+  CRENEAU_FIXE_FIN,
+  estJourCreneauFixe,
+  FILTRE_TRONC_COMMUN,
+  formaterClasseSpecialite,
+  JOURS_SEMAINE,
+  listerSpecialitesPourCours,
+} from "@/lib/constants";
 import type { CoursPlanifieDto, CreneauDto, EnseignantDto, MatiereDto } from "./types";
 
 function libelleJourCourt(numero: number): string {
@@ -47,6 +57,7 @@ export function CoursTab({
   const router = useRouter();
   const [enCours, startTransition] = useTransition();
   const [filtreClasse, setFiltreClasse] = useState("TOUTES");
+  const [filtreSpecialite, setFiltreSpecialite] = useState("TOUTES");
 
   // Modal Cours
   const [modalCoursOuverte, setModalCoursOuverte] = useState(false);
@@ -61,15 +72,21 @@ export function CoursTab({
   const [creneauEditId, setCreneauEditId] = useState<string | undefined>();
   const [creneauCours, setCreneauCours] = useState<CoursPlanifieDto | null>(null);
   const [jourSemaine, setJourSemaine] = useState("1");
-  const [heureDebut, setHeureDebut] = useState("15:30");
-  const [heureFin, setHeureFin] = useState("17:30");
+  const [heureDebut, setHeureDebut] = useState(CRENEAU_FIXE_DEBUT);
+  const [heureFin, setHeureFin] = useState(CRENEAU_FIXE_FIN);
   const [salle, setSalle] = useState("");
   const [erreurCreneau, setErreurCreneau] = useState<string | null>(null);
 
+  const { aTroncCommun, specialites: specialitesDisponibles } = useMemo(
+    () => listerSpecialitesPourCours(cours, filtreClasse),
+    [cours, filtreClasse],
+  );
+
   const donneesFiltrees = useMemo(() => {
-    if (filtreClasse === "TOUTES") return cours;
-    return cours.filter((c) => c.classe === filtreClasse);
-  }, [cours, filtreClasse]);
+    return cours.filter((c) =>
+      correspondFiltreCoursClasseSpecialite(c, filtreClasse, filtreSpecialite),
+    );
+  }, [cours, filtreClasse, filtreSpecialite]);
 
   const matieresDisponiblesCreation = useMemo(() => {
     const dejaPlanifiees = new Set(cours.map((c) => c.matiereId));
@@ -130,8 +147,8 @@ export function CoursTab({
     setCreneauEditId(undefined);
     setCreneauCours(c);
     setJourSemaine("1");
-    setHeureDebut("15:30");
-    setHeureFin("17:30");
+    setHeureDebut(CRENEAU_FIXE_DEBUT);
+    setHeureFin(CRENEAU_FIXE_FIN);
     setSalle("");
     setErreurCreneau(null);
     setModalCreneauOuverte(true);
@@ -141,11 +158,25 @@ export function CoursTab({
     setCreneauEditId(cr.id);
     setCreneauCours(c);
     setJourSemaine(String(cr.jourSemaine));
-    setHeureDebut(cr.heureDebut);
-    setHeureFin(cr.heureFin);
+    if (estJourCreneauFixe(cr.jourSemaine)) {
+      setHeureDebut(CRENEAU_FIXE_DEBUT);
+      setHeureFin(CRENEAU_FIXE_FIN);
+    } else {
+      setHeureDebut(cr.heureDebut);
+      setHeureFin(cr.heureFin);
+    }
     setSalle(cr.salle ?? "");
     setErreurCreneau(null);
     setModalCreneauOuverte(true);
+  }
+
+  function changerJourCreneau(nouveauJourStr: string) {
+    setJourSemaine(nouveauJourStr);
+    const num = Number(nouveauJourStr);
+    if (estJourCreneauFixe(num)) {
+      setHeureDebut(CRENEAU_FIXE_DEBUT);
+      setHeureFin(CRENEAU_FIXE_FIN);
+    }
   }
 
   function soumettreCreneau(e: React.FormEvent) {
@@ -211,6 +242,22 @@ export function CoursTab({
           />
         ),
         cell: ({ row }) => <Badge variant="secondary">{row.original.classe}</Badge>,
+      },
+      {
+        accessorFn: (row) => row.specialite ?? "Tronc commun",
+        id: "specialite",
+        header: ({ column }) => (
+          <SortableHeader
+            label="Spécialité"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          />
+        ),
+        cell: ({ row }) =>
+          row.original.specialite ? (
+            <Badge variant="outline">{row.original.specialite}</Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground">Tronc commun</span>
+          ),
       },
       {
         accessorKey: "enseignantNomComplet",
@@ -317,13 +364,42 @@ export function CoursTab({
             <select
               aria-label="Filtrer les cours par classe"
               value={filtreClasse}
-              onChange={(e) => setFiltreClasse(e.target.value)}
-              className="h-10 rounded-md border border-input bg-card px-3 text-sm"
+              onChange={(e) => {
+                const nextClasse = e.target.value;
+                setFiltreClasse(nextClasse);
+                if (filtreSpecialite !== "TOUTES") {
+                  const dispo = listerSpecialitesPourCours(cours, nextClasse);
+                  const valide =
+                    filtreSpecialite === FILTRE_TRONC_COMMUN
+                      ? dispo.aTroncCommun
+                      : dispo.specialites.some(
+                          (s) => s.toUpperCase() === filtreSpecialite.toUpperCase(),
+                        );
+                  if (!valide) setFiltreSpecialite("TOUTES");
+                }
+              }}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
             >
               <option value="TOUTES">Toutes les classes</option>
-              {CLASSES_LISTE.map((c) => (
+              {CLASSES_SOCLES.map((c) => (
                 <option key={c} value={c}>
                   {c}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrer les cours par spécialité"
+              value={filtreSpecialite}
+              onChange={(e) => setFiltreSpecialite(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:h-10 sm:w-auto sm:px-3 sm:text-sm"
+            >
+              <option value="TOUTES">Toutes les spécialités</option>
+              {aTroncCommun && (
+                <option value={FILTRE_TRONC_COMMUN}>Tronc commun</option>
+              )}
+              {specialitesDisponibles.map((spec) => (
+                <option key={spec} value={spec}>
+                  {spec}
                 </option>
               ))}
             </select>
@@ -332,6 +408,7 @@ export function CoursTab({
                 type="button"
                 onClick={ouvrirCreationCours}
                 disabled={matieres.length === 0 || enseignants.length === 0}
+                className="w-full sm:w-auto"
               >
                 <Plus className="h-4 w-4" />
                 Nouveau cours
@@ -370,7 +447,8 @@ export function CoursTab({
               >
                 {(coursEditId ? matieres : matieresDisponiblesCreation.length > 0 ? matieresDisponiblesCreation : matieres).map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.nom} — {m.classe} (coeff. {m.coefficient})
+                    {m.nom} — {formaterClasseSpecialite(m.classe, m.specialite)} (coeff.{" "}
+                    {m.coefficient})
                   </option>
                 ))}
               </select>
@@ -412,7 +490,7 @@ export function CoursTab({
             </DialogTitle>
             <DialogDescription>
               {creneauCours
-                ? `${creneauCours.matiereNom} (${creneauCours.classe}) — ${creneauCours.enseignantNomComplet}`
+                ? `${creneauCours.matiereNom} (${formaterClasseSpecialite(creneauCours.classe, creneauCours.specialite)}) — ${creneauCours.enseignantNomComplet}`
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -430,7 +508,7 @@ export function CoursTab({
               <select
                 id="cr-jour"
                 value={jourSemaine}
-                onChange={(e) => setJourSemaine(e.target.value)}
+                onChange={(e) => changerJourCreneau(e.target.value)}
                 className="flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm"
               >
                 {JOURS_SEMAINE.map((j) => (
@@ -448,6 +526,7 @@ export function CoursTab({
                   type="time"
                   value={heureDebut}
                   onChange={(e) => setHeureDebut(e.target.value)}
+                  disabled={estJourCreneauFixe(Number(jourSemaine))}
                   required
                 />
               </div>
@@ -458,10 +537,17 @@ export function CoursTab({
                   type="time"
                   value={heureFin}
                   onChange={(e) => setHeureFin(e.target.value)}
+                  disabled={estJourCreneauFixe(Number(jourSemaine))}
                   required
                 />
               </div>
             </div>
+            {estJourCreneauFixe(Number(jourSemaine)) && (
+              <p className="text-xs text-muted-foreground">
+                Lundi, Mardi, Jeudi et Vendredi ont un créneau unique fixé de 16:00 à 18:00.
+                Seuls Mercredi, Samedi et Dimanche ont des horaires modifiables.
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="cr-salle">Salle (optionnelle)</Label>
               <Input
@@ -499,8 +585,14 @@ export function CoursTab({
           <DialogHeader>
             <DialogTitle>Confirmer la suppression</DialogTitle>
             <DialogDescription>
-              Déplacer le cours « {coursASupprimer?.matiereNom} ({coursASupprimer?.classe}) » et
-              ses {coursASupprimer?.creneaux.length ?? 0} créneau(x) dans la corbeille ?
+              Déplacer le cours « {coursASupprimer?.matiereNom} (
+              {coursASupprimer
+                ? formaterClasseSpecialite(
+                    coursASupprimer.classe,
+                    coursASupprimer.specialite,
+                  )
+                : ""}
+              ) » et ses {coursASupprimer?.creneaux.length ?? 0} créneau(x) dans la corbeille ?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

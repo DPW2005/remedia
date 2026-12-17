@@ -3,12 +3,13 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { FileSpreadsheet, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   enregistrerTuteurAction,
   supprimerTuteurAction,
 } from "@/actions/apprenants";
+import { ApercuExportDialog } from "@/components/shared/apercu-export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, SortableHeader } from "@/components/ui/data-table";
@@ -35,6 +36,7 @@ export function TuteursWorkspace({ tuteurs }: { tuteurs: TuteurDto[] }) {
   const [telephone, setTelephone] = useState("");
   const [lieuResidence, setLieuResidence] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
+  const [apercuExport, setApercuExport] = useState<"pdf" | "xlsx" | null>(null);
 
   function ouvrirCreation() {
     setEditId(undefined);
@@ -158,12 +160,34 @@ export function TuteursWorkspace({ tuteurs }: { tuteurs: TuteurDto[] }) {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Tuteurs</h1>
-        <p className="text-sm text-muted-foreground">
-          Parents et responsables légaux des apprenants ({tuteurs.length} enregistrés).
-        </p>
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl lg:text-2xl">Tuteurs</h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Parents et responsables légaux des apprenants ({tuteurs.length} enregistrés).
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setApercuExport("pdf")}
+            disabled={tuteurs.length === 0}
+          >
+            <FileText className="h-4 w-4" />
+            Exporter PDF
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setApercuExport("xlsx")}
+            disabled={tuteurs.length === 0}
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            Exporter Excel
+          </Button>
+        </div>
       </div>
 
       <DataTable
@@ -171,7 +195,7 @@ export function TuteursWorkspace({ tuteurs }: { tuteurs: TuteurDto[] }) {
         data={tuteurs}
         searchPlaceholder="Rechercher un tuteur (nom, téléphone, quartier)..."
         toolbarExtra={
-          <Button type="button" onClick={ouvrirCreation}>
+          <Button type="button" onClick={ouvrirCreation} className="w-full sm:w-auto">
             <Plus className="h-4 w-4" />
             Nouveau tuteur
           </Button>
@@ -269,6 +293,26 @@ export function TuteursWorkspace({ tuteurs }: { tuteurs: TuteurDto[] }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ApercuExportDialog
+        format={apercuExport}
+        onClose={() => setApercuExport(null)}
+        titreDocument="Liste des tuteurs"
+        sousTitreDocument={`Parents et responsables légaux · ${tuteurs.length} tuteur(s)`}
+        metaInfo={`Tri alphabétique par nom et prénom · ${tuteurs.length} ligne(s)`}
+        urlTelechargement={`/api/exports/tuteurs?format=${apercuExport ?? "pdf"}`}
+        nomFichierFallback={`remedia_tuteurs.${apercuExport ?? "pdf"}`}
+        entetes={["Nom & Prénom", "Téléphone", "Lieu de résidence", "Apprenants suivis"]}
+        lignes={tuteurs.map((t) => ({
+          key: t.id,
+          cellules: [
+            `${t.nom} ${t.prenom}`,
+            t.telephone,
+            t.lieuResidence,
+            String(t.nbApprenants),
+          ],
+        }))}
+        resumeBas={[`Total exporté : ${tuteurs.length} tuteur(s)`]}
+      />
     </div>
   );
 }

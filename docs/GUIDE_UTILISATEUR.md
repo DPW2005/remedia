@@ -64,10 +64,35 @@ Dans le menu latéral, ouvrez **Cours & Créneaux** (4 onglets) :
 ## 6. Saisir les notes, consulter les résultats et exporter (`/examens`)
 
 1. **Examens & Évaluations** : créez un examen (ex. *Séquence 2*), puis ajoutez les évaluations par cours (matière-classe).
-2. **Saisie des notes** : cliquez sur **Saisir les notes** sur une évaluation. Saisissez une note sur 20 (décimales autorisées). Laissez la case vide si la note est manquante (une case vide est distincte de `0`).
+2. **Saisie des notes** : cliquez sur **Saisir les notes** sur une évaluation. Vous pouvez trier la liste par **ID** ou par **Nom** (croissant / décroissant) sans perdre les notes en cours de saisie. Saisissez une note sur 20 (décimales autorisées). Laissez la case vide si la note est manquante (une case vide est distincte de `0`).
 3. **Résultats d'un examen par classe** : cliquez sur **Résultats par classe** puis choisissez la classe. Remedia affiche les notes par matière (y compris le tronc commun), la moyenne pondérée par coefficients, le rang (ex aequo gérés : 1, 1, 3…) et la décision (**Admis** / **Refusé** selon le seuil configuré). Les apprenants ayant au moins une note manquante apparaissent en haut du tableau avec la mention **Incomplet**.
 4. **Relevé individuel** : ouvrez la fiche d'un apprenant (`/apprenants/[id]`) pour consulter sa synthèse de présence et son relevé de notes par examen.
 5. **Exports PDF et Excel** :
-   - **Listes de présence** : par séance depuis la feuille d'appel, ou par période depuis **Séances & Appel** (*Exporter présences*).
-   - **Emploi du temps hebdomadaire** : boutons **PDF** et **Excel** sur `/emploi-du-temps`.
-   - **Évaluation & Résultats d'examen par classe** : boutons **Export PDF** et **Export Excel** en haut de chaque vue.
+   - **Apprenants & Tuteurs** : boutons **Exporter PDF** et **Exporter Excel** avec aperçu préalable sur `/apprenants` et `/tuteurs`.
+   - **Listes de présence** : par séance depuis la feuille d'appel (liste d'appel en salle).
+   - **Emploi du temps hebdomadaire** : boutons **PDF** et **Excel** avec aperçu préalable sur `/emploi-du-temps`.
+   - **Évaluation & Résultats d'examen par classe** : boutons **Export PDF** et **Export Excel** avec aperçu préalable en haut de chaque vue, ainsi que **Fiches de report (PDF)** à côté de **Résultats par classe** sur chaque examen (génère une fiche par évaluation avec enseignant, matière, classe, coefficient, session et tableau anonymisé des **ID des élèves par ordre croissant** avec cases **Note / 20**).
+
+---
+
+## 7. Gérer et imprimer les badges d'accès (`/apprenants/badges`)
+
+Dans le menu **Apprenants**, cliquez sur **Gérer les badges** :
+
+1. **Filtrer, trier et choisir les couleurs par niveau** :
+   - Par défaut, seuls les apprenants **ACTIF**s **sans badge** (`aBadge = false`) sont affichés, triés par **Nom ↑, Prénom ↑**.
+   - Filtrez par **Niveau** (`3ème`, `Première`, `Terminale`), **Classe** (`3ème`, `PS`, `PA4`, `TS`, `TA4`), **Spécialité**, **Statut du badge**, **Statut élève** (pour inclure suspendus/exclus) ou recherchez par nom/matricule.
+   - Choisissez directement les couleurs de la pastille **CLASSE :** par niveau (par défaut : **Jaune** pour `3ème`, **Rouge** pour `Première` / `PS`–`PA4`, **Bleu** pour `Terminale` / `TS`–`TA4`) et cliquez sur **Enregistrer les couleurs** pour les conserver.
+   - Cliquez sur les en-têtes de colonne (**Classe** suit l'ordre logique `3ème → PS → PA4 → TS → TA4`, **Nom**, **Prénom**, **Niveau**, **Spécialité**, **Matricule**, **Établissement**, **Enregistrement**) ou utilisez **+ Critère** pour un tri multi-critères (ex. *Classe ↑, Nom ↑*).
+2. **Sélectionner et prévisualiser** :
+   - Cochez des apprenants un par un ou cliquez sur **Tout sélectionner** (porte sur **tous les résultats filtrés**, pas seulement la page affichée).
+   - La barre de synthèse indique en permanence le nombre d'élèves, le nombre de **feuilles A4** nécessaires (4 badges par feuille, sans saut de page entre classes) et le tri actif. Un avertissement s'affiche si un élève sélectionné possède déjà son badge (réimpression).
+   - Cliquez sur **Aperçu** pour vérifier la mise en page A4 (Recto et Verso symétrique, zoom, navigation feuille par feuille) ou sur l'icône œil d'une ligne pour inspecter un badge isolé.
+3. **Imprimer en Recto et verso** :
+   - Cliquez sur **Exporter en PDF (Recto et verso)**. Si certains élèves ont des données manquantes (matricule, contact parent ou établissement), choisissez **Corriger d'abord** ou **Continuer quand même** (les champs manquants s'impriment avec des pointillés à compléter à la main).
+   - Dans les réglages de votre imprimante, sélectionnez **Impression recto-verso** avec **retournement sur le bord long** (en impression manuelle, retournez la pile sur le grand côté gauche/droite sans la faire pivoter tête-bêche).
+   - Découpez le long des repères gris extérieurs sans entamer le contenu du badge.
+4. **Marquer comme badge produit / Réimprimer** :
+   - L'export PDF ne modifie jamais automatiquement le statut d'un élève (une impression peut échouer).
+   - Une fois l'impression vérifiée, cliquez sur **Marquer produit** (ou utilisez l'interrupteur en ligne **A son badge**) : les élèves marqués quittent la liste par défaut.
+   - Pour réimprimer un badge perdu, affichez **Badge produit uniquement** ou **Tous**, utilisez **Retirer statut badge** si besoin, puis relancez l'export.

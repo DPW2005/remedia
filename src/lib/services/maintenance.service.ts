@@ -45,3 +45,21 @@ export async function purgerLogsExpires(): Promise<number> {
   });
   return res.count;
 }
+
+/**
+ * Révoque automatiquement les sessions inactives dépassant le délai configuré.
+ */
+export async function revoquerSessionsInactives(): Promise<number> {
+  const parametres = await getParametres();
+  const seuil = new Date(
+    Date.now() - parametres.delai_revocation_session_minutes * 60_000,
+  );
+  const res = await prisma.session.updateMany({
+    where: {
+      revoquee: false,
+      derniereActivite: { lt: seuil },
+    },
+    data: { revoquee: true },
+  });
+  return res.count;
+}

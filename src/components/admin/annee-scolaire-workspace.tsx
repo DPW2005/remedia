@@ -31,7 +31,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { CLASSES_LISTE, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_SOCLES,
+  formaterClasseSpecialite,
+  SPECIALITES_PAR_CLASSE_SOCLE,
+  type ClasseSocleNom,
+} from "@/lib/constants";
 
 export interface AnneeAdminDto {
   id: string;
@@ -50,29 +55,37 @@ export interface ApprenantPassageDto {
   id: string;
   nom: string;
   prenom: string;
-  classeActuelle: ClasseNom;
+  classeActuelle: ClasseSocleNom;
+  specialiteActuelle: string | null;
 }
 
-function suggererClasseSuivante(classe: ClasseNom): { reconduire: boolean; cible: ClasseNom } {
+function suggererClasseSuivante(
+  classe: ClasseSocleNom,
+  specialite: string | null,
+): { reconduire: boolean; cible: ClasseSocleNom; specialiteCible: string } {
+  const specDefaut = (c: ClasseSocleNom) => SPECIALITES_PAR_CLASSE_SOCLE[c][0]!;
   switch (classe) {
-    case "3ème":
-    case "3èmeALL":
-    case "3èmeESP":
-      return { reconduire: true, cible: "PS" };
+    case "3ème": {
+      const spec =
+        specialite && !["ALL", "ESP"].includes(specialite.toUpperCase())
+          ? specialite
+          : specDefaut("PS");
+      return { reconduire: true, cible: "PS", specialiteCible: spec };
+    }
     case "PS":
-      return { reconduire: true, cible: "TS" };
-    case "PC":
-      return { reconduire: true, cible: "TC" };
-    case "PD":
-      return { reconduire: true, cible: "TD" };
+      return { reconduire: true, cible: "TS", specialiteCible: specialite ?? specDefaut("TS") };
     case "PA4":
-      return { reconduire: true, cible: "TA4" };
-    case "PA4ALL":
-      return { reconduire: true, cible: "TA4ALL" };
-    case "PA4ESP":
-      return { reconduire: true, cible: "TA4ESP" };
+      return {
+        reconduire: true,
+        cible: "TA4",
+        specialiteCible: specialite ?? specDefaut("TA4"),
+      };
     default:
-      return { reconduire: false, cible: classe }; // Terminales archivées par défaut
+      return {
+        reconduire: false,
+        cible: classe,
+        specialiteCible: specialite ?? specDefaut(classe),
+      };
   }
 }
 
@@ -109,13 +122,20 @@ export function AnneeScolaireWorkspace({
   );
 
   const [selections, setSelections] = useState<
-    Record<string, { coche: boolean; classeCible: ClasseNom }>
+    Record<string, { coche: boolean; classeCible: ClasseSocleNom; specialiteCible: string }>
   >(() => {
-    const init: Record<string, { coche: boolean; classeCible: ClasseNom }> = {};
+    const init: Record<
+      string,
+      { coche: boolean; classeCible: ClasseSocleNom; specialiteCible: string }
+    > = {};
     for (const list of Object.values(apprenantsSourceParAnnee)) {
       for (const a of list) {
-        const sug = suggererClasseSuivante(a.classeActuelle);
-        init[a.id] = { coche: sug.reconduire, classeCible: sug.cible };
+        const sug = suggererClasseSuivante(a.classeActuelle, a.specialiteActuelle);
+        init[a.id] = {
+          coche: sug.reconduire,
+          classeCible: sug.cible,
+          specialiteCible: sug.specialiteCible,
+        };
       }
     }
     return init;
@@ -180,6 +200,7 @@ export function AnneeScolaireWorkspace({
       .map((a) => ({
         apprenantId: a.id,
         nouvelleClasse: selections[a.id]?.classeCible ?? a.classeActuelle,
+        nouvelleSpecialite: selections[a.id]?.specialiteCible ?? a.specialiteActuelle,
       }));
 
     startTransition(async () => {
@@ -349,26 +370,34 @@ export function AnneeScolaireWorkspace({
                       <TableHead>Reconduire</TableHead>
                       <TableHead>Apprenant</TableHead>
                       <TableHead>Classe actuelle</TableHead>
-                      <TableHead>Nouvelle classe ({anneeEnCours.libelle})</TableHead>
+                      <TableHead>Nouvelle classe &amp; spécialité ({anneeEnCours.libelle})</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {apprenantsSource.map((a) => {
-                      const sel = selections[a.id] ?? suggererClasseSuivante(a.classeActuelle);
+                      const fallback = suggererClasseSuivante(
+                        a.classeActuelle,
+                        a.specialiteActuelle,
+                      );
+                      const sel = selections[a.id] ?? {
+                        coche: fallback.reconduire,
+                        classeCible: fallback.cible,
+                        specialiteCible: fallback.specialiteCible,
+                      };
                       return (
                         <TableRow key={a.id}>
                           <TableCell>
                             <input
                               type="checkbox"
-                              checked={"coche" in sel ? sel.coche : sel.reconduire}
+                              checked={sel.coche}
                               onChange={(e) =>
                                 setSelections((prev) => ({
                                   ...prev,
                                   [a.id]: {
                                     coche: e.target.checked,
-                                    classeCible:
-                                      prev[a.id]?.classeCible ??
-                                      suggererClasseSuivante(a.classeActuelle).cible,
+                                    classeCible: prev[a.id]?.classeCible ?? fallback.cible,
+                                    specialiteCible:
+                                      prev[a.id]?.specialiteCible ?? fallback.specialiteCible,
                                   },
                                 }))
                               }
@@ -384,30 +413,49 @@ export function AnneeScolaireWorkspace({
                             </span>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline">{a.classeActuelle}</Badge>
+                            <Badge variant="outline">
+                              {formaterClasseSpecialite(a.classeActuelle, a.specialiteActuelle)}
+                            </Badge>
                           </TableCell>
                           <TableCell>
-                            <select
-                              value={
-                                "classeCible" in sel ? sel.classeCible : sel.cible
-                              }
-                              onChange={(e) =>
-                                setSelections((prev) => ({
-                                  ...prev,
-                                  [a.id]: {
-                                    coche: prev[a.id]?.coche ?? true,
-                                    classeCible: e.target.value as ClasseNom,
-                                  },
-                                }))
-                              }
-                              className="h-8 rounded-md border border-input bg-card px-2 text-xs"
-                            >
-                              {CLASSES_LISTE.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="flex items-center gap-2">
+                              <select
+                                value={sel.classeCible}
+                                onChange={(e) =>
+                                  setSelections((prev) => ({
+                                    ...prev,
+                                    [a.id]: {
+                                      coche: prev[a.id]?.coche ?? true,
+                                      classeCible: e.target.value as ClasseSocleNom,
+                                      specialiteCible:
+                                        prev[a.id]?.specialiteCible ?? fallback.specialiteCible,
+                                    },
+                                  }))
+                                }
+                                className="h-8 rounded-md border border-input bg-card px-2 text-xs"
+                              >
+                                {CLASSES_SOCLES.map((c) => (
+                                  <option key={c} value={c}>
+                                    {c}
+                                  </option>
+                                ))}
+                              </select>
+                              <Input
+                                value={sel.specialiteCible}
+                                onChange={(e) =>
+                                  setSelections((prev) => ({
+                                    ...prev,
+                                    [a.id]: {
+                                      coche: prev[a.id]?.coche ?? true,
+                                      classeCible: prev[a.id]?.classeCible ?? fallback.cible,
+                                      specialiteCible: e.target.value,
+                                    },
+                                  }))
+                                }
+                                placeholder="Spécialité"
+                                className="h-8 w-28 px-2 text-xs"
+                              />
+                            </div>
                           </TableCell>
                         </TableRow>
                       );

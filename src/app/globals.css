@@ -74,12 +74,20 @@
 }
 
 @layer base {
+  html {
+    font-size: clamp(12.5px, 11px + 0.39vw, 16px);
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   * {
     @apply border-border;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    max-width: 100%;
+    overflow-x: clip;
   }
 }
 

@@ -2,13 +2,13 @@ import { notFound } from "next/navigation";
 import { Role, StatutAnneeScolaire, StatutApprenant, StatutPresence } from "@prisma/client";
 import { AppelWorkspace } from "@/components/seances/appel-workspace";
 import { exigerPermissionServeur } from "@/lib/auth-server";
-import { getClassesApprenantsPourCours } from "@/lib/constants";
+import { formaterClasseSpecialite, resoudreClasseEffectiveApprenant } from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
 import {
   classeVersLibelle,
-  libelleVersClasse,
   NON_SUPPRIME,
   prisma,
+  whereApprenantsPourClasseCours,
 } from "@/lib/prisma";
 
 export const metadata = {
@@ -42,14 +42,13 @@ export default async function AppelSeancePage({
   }
 
   const classeCours = classeVersLibelle(seance.coursPlanifie.matiere.classe);
-  const classesConcernees = getClassesApprenantsPourCours(classeCours).map(libelleVersClasse);
 
   const apprenants = await prisma.apprenant.findMany({
     where: {
       ...NON_SUPPRIME,
       anneeScolaireId: seance.anneeScolaireId,
       statut: StatutApprenant.ACTIF,
-      classe: { in: classesConcernees },
+      ...whereApprenantsPourClasseCours(classeCours, seance.coursPlanifie.matiere.specialite),
     },
     orderBy: [{ nom: "asc" }, { prenom: "asc" }],
   });
@@ -68,7 +67,14 @@ export default async function AppelSeancePage({
       seance={{
         id: seance.id,
         matiereNom: seance.coursPlanifie.matiere.nom,
-        classe: classeCours,
+        classe: resoudreClasseEffectiveApprenant(
+          classeCours,
+          seance.coursPlanifie.matiere.specialite,
+        ),
+        classeAffichee: formaterClasseSpecialite(
+          classeCours,
+          seance.coursPlanifie.matiere.specialite,
+        ),
         enseignantNomComplet: `${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`,
         dateFr: formaterDate(seance.date),
         heureDebut: seance.heureDebut,
@@ -82,7 +88,14 @@ export default async function AppelSeancePage({
           id: a.id,
           nom: a.nom,
           prenom: a.prenom,
-          classe: classeVersLibelle(a.classe),
+          classe: resoudreClasseEffectiveApprenant(
+            classeVersLibelle(a.classe),
+            a.specialite,
+          ),
+          classeAffichee: formaterClasseSpecialite(
+            classeVersLibelle(a.classe),
+            a.specialite,
+          ),
           statutInitial: ex?.statut ?? StatutPresence.PRESENT,
           motifInitial: ex?.motif ?? "",
         };

@@ -5,8 +5,15 @@ import { StatutAnneeScolaire, StatutApprenant } from "@prisma/client";
 import { z } from "zod";
 import { enregistrerLog } from "@/lib/audit";
 import { exigerPermissionServeur } from "@/lib/auth-server";
-import { CLASSES_LISTE } from "@/lib/constants";
-import { genererProchainCodeApprenant } from "@/lib/id-generator";
+import {
+  CLASSES_LISTE,
+  extraireClasseEtSpecialite,
+  normaliserSpecialite,
+} from "@/lib/constants";
+import {
+  extraireAnneeCodeApprenant,
+  genererProchainCodeApprenant,
+} from "@/lib/id-generator";
 import { libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { parseDateIsoUtc } from "@/lib/services/seances.service";
 import type { ResultatAction } from "./pedagogie";
@@ -37,6 +44,7 @@ const passageAnneeSchema = z.object({
     z.object({
       apprenantId: z.string().min(1),
       nouvelleClasse: z.enum(CLASSES_LISTE),
+      nouvelleSpecialite: z.string().trim().max(60).optional().nullable(),
     }),
   ),
 });
@@ -178,7 +186,7 @@ export async function passageNouvelleAnneeAction(
       return { ok: false, erreur: "L'année cible doit être au statut EN_COURS." };
     }
 
-    const anneeCode = cible.dateDebut.getUTCFullYear();
+    const anneeCode = extraireAnneeCodeApprenant(cible);
     const maintenant = new Date();
     let nbAppReconduits = 0;
     let nbCoursReconduits = 0;
@@ -200,6 +208,7 @@ export async function passageNouvelleAnneeAction(
             where: {
               nom: mat.nom,
               classe: mat.classe,
+              specialite: mat.specialite,
               anneeScolaireId: cible.id,
               ...NON_SUPPRIME,
             },
@@ -211,6 +220,7 @@ export async function passageNouvelleAnneeAction(
                 nom: mat.nom,
                 departementId: mat.departementId,
                 classe: mat.classe,
+                specialite: mat.specialite,
                 coefficient: mat.coefficient,
                 anneeScolaireId: cible.id,
               },
@@ -285,7 +295,12 @@ export async function passageNouvelleAnneeAction(
           if (dejaPresent) continue;
 
           const nouveauCode = await genererProchainCodeApprenant(tx, anneeCode);
-          const classeCible = libelleVersClasse(item.nouvelleClasse);
+          const norm = extraireClasseEtSpecialite(
+            item.nouvelleClasse,
+            item.nouvelleSpecialite ?? src.specialite,
+          );
+          const classeCible = libelleVersClasse(norm.classe);
+          const specialiteCible = normaliserSpecialite(norm.specialite);
 
           await tx.apprenant.create({
             data: {
@@ -296,6 +311,7 @@ export async function passageNouvelleAnneeAction(
               etablissement: src.etablissement,
               dateNaissance: src.dateNaissance,
               classe: classeCible,
+              specialite: specialiteCible,
               matriculeScolaire: src.matriculeScolaire,
               malade: src.malade,
               detailsMaladie: src.detailsMaladie,
@@ -312,6 +328,7 @@ export async function passageNouvelleAnneeAction(
               apprenantId: nouveauCode,
               anneeScolaireId: cible.id,
               classe: classeCible,
+              specialite: specialiteCible,
               statut: StatutApprenant.ACTIF,
               dateEffet: maintenant,
               motif: `Reconduction depuis ${source.libelle}`,

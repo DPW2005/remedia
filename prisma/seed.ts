@@ -15,8 +15,15 @@ import {
   StatutSeance,
   TypeSauvegarde,
 } from "@prisma/client";
-import { PARAMETRES_DEFAUT, serialiserParametre } from "../src/lib/parametres";
-import { formaterCodeApprenant } from "../src/lib/id-generator";
+import {
+  PARAMETRES_DEFAUT,
+  serialiserParametre,
+  type ParametresApplication,
+} from "../src/lib/parametres";
+import {
+  extraireAnneeCodeApprenant,
+  formaterCodeApprenant,
+} from "../src/lib/id-generator";
 
 const prisma = new PrismaClient();
 
@@ -76,9 +83,11 @@ async function genererModeleExcel() {
     { header: "sexe", key: "sexe", width: 8 },
     { header: "date_naissance", key: "date_naissance", width: 16 },
     { header: "classe", key: "classe", width: 12 },
+    { header: "specialite", key: "specialite", width: 16 },
     { header: "etablissement", key: "etablissement", width: 26 },
     { header: "matricule_scolaire", key: "matricule_scolaire", width: 18 },
     { header: "lieu_residence", key: "lieu_residence", width: 18 },
+    { header: "a_son_badge", key: "a_son_badge", width: 14 },
     { header: "malade", key: "malade", width: 10 },
     { header: "details_maladie", key: "details_maladie", width: 28 },
     { header: "tuteur_nom", key: "tuteur_nom", width: 20 },
@@ -92,9 +101,11 @@ async function genererModeleExcel() {
     sexe: "M",
     date_naissance: "14/05/2010",
     classe: "3ème",
+    specialite: "ALL",
     etablissement: "Lycée de Biyem-Assi",
     matricule_scolaire: "26LBA001",
     lieu_residence: "Kong",
+    a_son_badge: "NON",
     malade: "NON",
     details_maladie: "",
     tuteur_nom: "MBALLA",
@@ -126,7 +137,7 @@ async function genererModeleExcel() {
     { header: "note", key: "note", width: 10 },
   ];
   fNotes.addRow({
-    apprenant_id: "REM-2026-0001",
+    apprenant_id: "REM-2027-0001",
     examen: "Séquence 1",
     matiere: "Mathématiques",
     classe: "3ème",
@@ -163,6 +174,56 @@ async function effacerDonneesTest() {
   ]);
 }
 
+function construireParametresSeed(
+  driveConserves?: Map<string, string>,
+): Record<keyof ParametresApplication, unknown> {
+  const base: Record<keyof ParametresApplication, unknown> = {
+    ...PARAMETRES_DEFAUT,
+    jours_cours: [...PARAMETRES_DEFAUT.jours_cours],
+  };
+
+  if (driveConserves) {
+    for (const [cle, val] of driveConserves.entries()) {
+      if (cle in base) {
+        if (cle === "drive_actif") {
+          base[cle] = val === "true";
+        } else {
+          (base as Record<string, unknown>)[cle] = val;
+        }
+      }
+    }
+  }
+
+  // Surcharges optionnelles Google Drive via variables d'environnement (.env)
+  const envMap: Array<[keyof ParametresApplication, string | undefined]> = [
+    ["drive_client_id", process.env.GOOGLE_DRIVE_CLIENT_ID],
+    ["drive_client_secret", process.env.GOOGLE_DRIVE_CLIENT_SECRET],
+    ["drive_refresh_token", process.env.GOOGLE_DRIVE_REFRESH_TOKEN],
+    ["drive_compte_email", process.env.GOOGLE_DRIVE_COMPTE_EMAIL],
+    ["drive_folder_id", process.env.GOOGLE_DRIVE_FOLDER_ID],
+    ["drive_folder_name", process.env.GOOGLE_DRIVE_FOLDER_NAME],
+    ["drive_redirect_uri", process.env.GOOGLE_DRIVE_REDIRECT_URI],
+    ["drive_scope", process.env.GOOGLE_DRIVE_SCOPE],
+  ];
+
+  for (const [cle, val] of envMap) {
+    if (val && val.trim().length > 0) {
+      base[cle] = val.trim();
+    }
+  }
+
+  if (process.env.GOOGLE_DRIVE_ACTIF === "true" || process.env.GOOGLE_DRIVE_ACTIF === "false") {
+    base.drive_actif = process.env.GOOGLE_DRIVE_ACTIF === "true";
+  } else if (
+    typeof base.drive_refresh_token === "string" &&
+    base.drive_refresh_token.trim().length > 0
+  ) {
+    base.drive_actif = true;
+  }
+
+  return base;
+}
+
 async function seedAdminProductionSeulement() {
   const nbAdmins = await prisma.utilisateur.count({ where: { role: Role.ADMIN } });
   if (nbAdmins === 0) {
@@ -186,7 +247,11 @@ async function seedAdminProductionSeulement() {
     });
   }
 
-  for (const [cle, val] of Object.entries(PARAMETRES_DEFAUT)) {
+  // Nettoyer l'ancien paramètre supprimé
+  await prisma.parametre.deleteMany({ where: { cle: "classes_actives" } });
+
+  const parametresInit = construireParametresSeed();
+  for (const [cle, val] of Object.entries(parametresInit)) {
     const ser = serialiserParametre(val);
     await prisma.parametre.upsert({
       where: { cle },
@@ -215,15 +280,30 @@ async function main() {
 
   if (process.env.SEED_ADMIN_ONLY === "true") {
     await seedAdminProductionSeulement();
-    console.log("Seed production minimal terminé (premier administrateur et paramètres par défaut).");
+    console.log(
+      "Seed production minimal terminé (premier administrateur et paramètres par défaut).",
+    );
     return;
+  }
+
+  const driveConserves = new Map<string, string>();
+  if (process.env.SEED_PRESERVE_DRIVE === "true") {
+    const lignesDrive = await prisma.parametre.findMany({
+      where: { cle: { startsWith: "drive_" } },
+    });
+    for (const l of lignesDrive) {
+      driveConserves.set(l.cle, l.valeur);
+    }
   }
 
   console.log("Réinitialisation complète des données de test Remedia...");
   await effacerDonneesTest();
 
-  // 1. Paramètres généraux
-  for (const [cle, val] of Object.entries(PARAMETRES_DEFAUT)) {
+  // 1. Paramètres généraux (y compris session inactive et Google Drive)
+  const parametresSeed = construireParametresSeed(
+    driveConserves.size > 0 ? driveConserves : undefined,
+  );
+  for (const [cle, val] of Object.entries(parametresSeed)) {
     const ser = serialiserParametre(val);
     await prisma.parametre.create({
       data: { cle, valeur: ser.valeur, type: ser.type },
@@ -353,6 +433,7 @@ async function main() {
     nom: string;
     deptId: string;
     classe: Classe;
+    specialite?: string | null;
     coef: number;
     ensId: string;
     creneaux: Array<{ jour: number; debut: string; fin: string; salle?: string }>;
@@ -362,6 +443,7 @@ async function main() {
         nom: params.nom,
         departementId: params.deptId,
         classe: params.classe,
+        specialite: params.specialite ?? null,
         coefficient: params.coef,
         anneeScolaireId: anneeEnCours.id,
       },
@@ -396,7 +478,7 @@ async function main() {
     coef: 4,
     ensId: ensMaths1.id,
     creneaux: [
-      { jour: 1, debut: "15:30", fin: "17:30", salle: "Salle A1" },
+      { jour: 1, debut: "16:00", fin: "18:00", salle: "Salle A1" },
       { jour: 6, debut: "08:00", fin: "10:00", salle: "Salle A1" },
     ],
   });
@@ -416,10 +498,11 @@ async function main() {
   const c3eAll = await creerCoursAvecCreneaux({
     nom: "Allemand",
     deptId: deptLangues.id,
-    classe: Classe.TROISIEME_ALL,
+    classe: Classe.TROISIEME,
+    specialite: "ALL",
     coef: 2,
     ensId: ensLangues1.id,
-    creneaux: [{ jour: 5, debut: "15:30", fin: "17:30", salle: "Salle B2" }],
+    creneaux: [{ jour: 5, debut: "16:00", fin: "18:00", salle: "Salle B2" }],
   });
 
   const cPsPhys = await creerCoursAvecCreneaux({
@@ -429,7 +512,7 @@ async function main() {
     coef: 4,
     ensId: ensPhys1.id,
     creneaux: [
-      { jour: 2, debut: "15:30", fin: "17:30", salle: "Salle B1" },
+      { jour: 2, debut: "16:00", fin: "18:00", salle: "Salle B1" },
       { jour: 6, debut: "08:00", fin: "10:00", salle: "Salle B1" },
     ],
   });
@@ -437,11 +520,12 @@ async function main() {
   const cPcMaths = await creerCoursAvecCreneaux({
     nom: "Mathématiques",
     deptId: deptMaths.id,
-    classe: Classe.PC,
+    classe: Classe.PS,
+    specialite: "C",
     coef: 5,
     ensId: ensMaths2.id,
     creneaux: [
-      { jour: 4, debut: "15:30", fin: "17:30", salle: "Salle B1" },
+      { jour: 4, debut: "16:00", fin: "18:00", salle: "Salle B1" },
       { jour: 6, debut: "10:15", fin: "12:15", salle: "Salle B1" },
     ],
   });
@@ -453,19 +537,20 @@ async function main() {
     coef: 6,
     ensId: ensMaths1.id,
     creneaux: [
-      { jour: 2, debut: "15:30", fin: "17:30", salle: "Salle C1" },
-      { jour: 4, debut: "15:30", fin: "17:30", salle: "Salle C1" },
+      { jour: 2, debut: "16:00", fin: "18:00", salle: "Salle C1" },
+      { jour: 4, debut: "16:00", fin: "18:00", salle: "Salle C1" },
     ],
   });
 
   const cTdSvt = await creerCoursAvecCreneaux({
     nom: "SVT",
     deptId: deptSvt.id,
-    classe: Classe.TD,
+    classe: Classe.TS,
+    specialite: "D",
     coef: 4,
     ensId: ensSvt1.id,
     creneaux: [
-      { jour: 1, debut: "15:30", fin: "17:30", salle: "Salle C2" },
+      { jour: 1, debut: "16:00", fin: "18:00", salle: "Salle C2" },
       { jour: 6, debut: "08:00", fin: "10:00", salle: "Salle C2" },
     ],
   });
@@ -473,7 +558,8 @@ async function main() {
   const cTcPhys = await creerCoursAvecCreneaux({
     nom: "Physique",
     deptId: deptPhys.id,
-    classe: Classe.TC,
+    classe: Classe.TS,
+    specialite: "C",
     coef: 5,
     ensId: ensPhys2.id,
     creneaux: [{ jour: 3, debut: "15:30", fin: "17:30", salle: "Salle C1" }],
@@ -485,7 +571,7 @@ async function main() {
     classe: Classe.PA4,
     coef: 4,
     ensId: ensLettres1.id,
-    creneaux: [{ jour: 5, debut: "15:30", fin: "17:30", salle: "Salle D1" }],
+    creneaux: [{ jour: 5, debut: "16:00", fin: "18:00", salle: "Salle D1" }],
   });
 
   // Cours volontairement sans créneau (anomalie seed)
@@ -538,17 +624,31 @@ async function main() {
     },
   });
 
-  // 7. Apprenants (~105 répartis sur les classes, inscriptions étalées sur sept-déc 2026)
-  const classesRepartition: Classe[] = [
-    Classe.TROISIEME, Classe.TROISIEME, Classe.TROISIEME_ALL, Classe.TROISIEME_ESP,
-    Classe.PS, Classe.PC, Classe.PD,
-    Classe.PA4, Classe.PA4_ESP, Classe.PA4_ALL,
-    Classe.TS, Classe.TC, Classe.TD,
-    Classe.TA4, Classe.TA4_ESP,
+  // 7. Apprenants (~102 répartis sur les 5 classes socles et leurs spécialités)
+  const classesRepartition: Array<{ classe: Classe; specialite: string }> = [
+    { classe: Classe.TROISIEME, specialite: "ALL" },
+    { classe: Classe.TROISIEME, specialite: "ESP" },
+    { classe: Classe.TROISIEME, specialite: "Chinoise" },
+    { classe: Classe.TROISIEME, specialite: "Italienne" },
+    { classe: Classe.PS, specialite: "C" },
+    { classe: Classe.PS, specialite: "D" },
+    { classe: Classe.PS, specialite: "Technique" },
+    { classe: Classe.PA4, specialite: "ESP" },
+    { classe: Classe.PA4, specialite: "ALL" },
+    { classe: Classe.PA4, specialite: "SES" },
+    { classe: Classe.TS, specialite: "C" },
+    { classe: Classe.TS, specialite: "D" },
+    { classe: Classe.TS, specialite: "Technique" },
+    { classe: Classe.TA4, specialite: "ESP" },
+    { classe: Classe.TA4, specialite: "ALL" },
+    { classe: Classe.TA4, specialite: "Chinoise" },
+    { classe: Classe.TA4, specialite: "Italienne" },
+    { classe: Classe.TA4, specialite: "SES" },
   ];
 
   const apprenantsCrees = [];
   const totalApprenants = 102;
+  const anneeCodeSeed = extraireAnneeCodeApprenant(anneeEnCours);
 
   for (let i = 1; i <= totalApprenants; i++) {
     const sexe = i % 2 === 0 ? Sexe.F : Sexe.M;
@@ -558,7 +658,7 @@ async function main() {
         ? PRENOMS_M[i % PRENOMS_M.length]!
         : PRENOMS_F[i % PRENOMS_F.length]!,
     );
-    const classe = classesRepartition[i % classesRepartition.length]!;
+    const { classe, specialite } = classesRepartition[i % classesRepartition.length]!;
     const moisInscription = 9 + (i % 4); // Septembre (9) à Décembre (12) 2026
     const jourInscription = 1 + (i % 24);
     const dateEnreg = dateUtc(2026, moisInscription, jourInscription);
@@ -574,8 +674,9 @@ async function main() {
     const detailsMaladie = malade ? (i === 36 ? null : "Asthme léger — inhalateur en sac") : null;
     // Anomalie volontaire sur i === 15 : apprenant sans tuteur
     const tuteurId = i === 15 ? null : tuteurs[i % tuteurs.length]!.id;
-    const id = formaterCodeApprenant(2026, i);
+    const id = formaterCodeApprenant(anneeCodeSeed, i);
     const dateNaiss = dateUtc(2007 + (i % 4), 1 + (i % 12), 1 + (i % 27));
+    const aBadge = i % 3 === 0 && statut === StatutApprenant.ACTIF;
 
     const app = await prisma.apprenant.create({
       data: {
@@ -586,12 +687,17 @@ async function main() {
         etablissement: ETABLISSEMENTS[i % ETABLISSEMENTS.length]!,
         dateNaissance: dateNaiss,
         classe,
-        matriculeScolaire: i % 10 === 0 ? null : `26REM${String(i).padStart(4, "0")}`,
+        specialite,
+        matriculeScolaire:
+          i % 10 === 0
+            ? null
+            : `${String(anneeCodeSeed).slice(-2)}REM${String(i).padStart(4, "0")}`,
         malade,
         detailsMaladie,
         lieuResidence: QUARTIERS[i % QUARTIERS.length]!,
         tuteurId,
         statut,
+        aBadge,
         dateEnregistrement: dateEnreg,
         anneeScolaireId: anneeEnCours.id,
       },
@@ -602,6 +708,7 @@ async function main() {
         apprenantId: app.id,
         anneeScolaireId: anneeEnCours.id,
         classe,
+        specialite,
         statut: StatutApprenant.ACTIF,
         dateEffet: dateEnreg,
         motif: "Inscription initiale",
@@ -615,6 +722,7 @@ async function main() {
           apprenantId: app.id,
           anneeScolaireId: anneeEnCours.id,
           classe,
+          specialite,
           statut,
           dateEffet: dateUtc(2026, 11, 20),
           motif: statut === StatutApprenant.SUSPENDU ? "Absence prolongée" : "Décision disciplinaire",
@@ -626,17 +734,18 @@ async function main() {
     apprenantsCrees.push(app);
   }
 
-  // Doublon volontaire (même nom, prénom et date de naissance que REM-2026-0001)
+  // Doublon volontaire (même nom, prénom et date de naissance que REM-2027-0001)
   const premier = apprenantsCrees[0]!;
-  await prisma.apprenant.create({
+  const doublon = await prisma.apprenant.create({
     data: {
-      id: formaterCodeApprenant(2026, totalApprenants + 1),
+      id: formaterCodeApprenant(anneeCodeSeed, totalApprenants + 1),
       nom: premier.nom,
       prenom: premier.prenom,
       sexe: premier.sexe,
       etablissement: premier.etablissement,
       dateNaissance: premier.dateNaissance,
       classe: premier.classe,
+      specialite: premier.specialite,
       matriculeScolaire: null,
       malade: false,
       lieuResidence: premier.lieuResidence,
@@ -647,16 +756,31 @@ async function main() {
     },
   });
 
+  await prisma.historiqueApprenant.create({
+    data: {
+      apprenantId: doublon.id,
+      anneeScolaireId: anneeEnCours.id,
+      classe: doublon.classe,
+      specialite: doublon.specialite,
+      statut: StatutApprenant.ACTIF,
+      dateEffet: doublon.dateEnregistrement,
+      motif: "Inscription initiale",
+      createdBy: admin.id,
+    },
+  });
+  apprenantsCrees.push(doublon);
+
   // 2 apprenants dans la corbeille
   await prisma.apprenant.create({
     data: {
-      id: formaterCodeApprenant(2026, totalApprenants + 2),
+      id: formaterCodeApprenant(anneeCodeSeed, totalApprenants + 2),
       nom: "KENGNE_SUPPRIME",
       prenom: "Fabrice",
       sexe: Sexe.M,
       etablissement: "Collège Vogt",
       dateNaissance: dateUtc(2009, 4, 12),
       classe: Classe.TROISIEME,
+      specialite: "ALL",
       lieuResidence: "Kong",
       tuteurId: tuteurs[2]!.id,
       statut: StatutApprenant.ACTIF,
@@ -668,7 +792,7 @@ async function main() {
   });
 
   await prisma.compteurCode.create({
-    data: { cle: "apprenant_2026", valeur: totalApprenants + 2 },
+    data: { cle: `apprenant_${anneeCodeSeed}`, valeur: totalApprenants + 2 },
   });
 
   // 8. Séances sur plusieurs semaines + Présences variées + 1 séance passée sans appel (anomalie)
@@ -681,11 +805,7 @@ async function main() {
   ];
 
   const apprenants3e = apprenantsCrees.filter(
-    (a) =>
-      a.statut === StatutApprenant.ACTIF &&
-      (a.classe === Classe.TROISIEME ||
-        a.classe === Classe.TROISIEME_ALL ||
-        a.classe === Classe.TROISIEME_ESP),
+    (a) => a.statut === StatutApprenant.ACTIF && a.classe === Classe.TROISIEME,
   );
 
   for (let idx = 0; idx < datesSamedis.length; idx++) {
@@ -749,8 +869,8 @@ async function main() {
         creneauSourceId: c3eMaths.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 14),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle A1",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -769,8 +889,8 @@ async function main() {
         creneauSourceId: c3eAll.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 11),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle B2",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -779,8 +899,8 @@ async function main() {
         creneauSourceId: cTsMaths.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 15),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle C1",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -789,8 +909,8 @@ async function main() {
         creneauSourceId: cPcMaths.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 17),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle B1",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -799,8 +919,8 @@ async function main() {
         creneauSourceId: cTdSvt.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 14),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle C2",
         statut: StatutSeance.PLANIFIEE,
       },
@@ -819,15 +939,15 @@ async function main() {
         creneauSourceId: cPa4Fr.creneaux[0]!.id,
         anneeScolaireId: anneeEnCours.id,
         date: dateUtc(2026, 12, 11),
-        heureDebut: "15:30",
-        heureFin: "17:30",
+        heureDebut: "16:00",
+        heureFin: "18:00",
         salle: "Salle D1",
         statut: StatutSeance.PLANIFIEE,
       },
     ],
   });
 
-  // 9. Deux examens avec évaluations et notes (dont une note manquante pour tester "Incomplet")
+  // 9. Deux examens avec évaluations (remplie, incomplètes, vide) et notes
   const exam1 = await prisma.examen.create({
     data: {
       nom: "Séquence 1",
@@ -852,8 +972,18 @@ async function main() {
   const eval3eFr1 = await prisma.evaluation.create({
     data: { examenId: exam1.id, coursPlanifieId: c3eFr.cours.id },
   });
+  const eval3eAll1 = await prisma.evaluation.create({
+    data: { examenId: exam1.id, coursPlanifieId: c3eAll.cours.id },
+  });
+  const evalPcMaths1 = await prisma.evaluation.create({
+    data: { examenId: exam1.id, coursPlanifieId: cPcMaths.cours.id },
+  });
   const eval3eMaths2 = await prisma.evaluation.create({
     data: { examenId: exam2.id, coursPlanifieId: c3eMaths.cours.id },
+  });
+  // Évaluation volontairement vide (0 note saisie) pour tester le filtre « Vide »
+  await prisma.evaluation.create({
+    data: { examenId: exam2.id, coursPlanifieId: cPsPhys.cours.id },
   });
 
   for (let i = 0; i < apprenants3e.length; i++) {
@@ -876,7 +1006,38 @@ async function main() {
     }
   }
 
-  // 10. Logs et sauvegardes fictives
+  // Notes complètes pour Allemand (3ème ALL) -> statut REMPLIE
+  const apprenants3eAll = apprenants3e.filter((a) => a.specialite === "ALL");
+  for (let i = 0; i < apprenants3eAll.length; i++) {
+    const app = apprenants3eAll[i]!;
+    await prisma.note.create({
+      data: {
+        evaluationId: eval3eAll1.id,
+        apprenantId: app.id,
+        valeur: 10 + ((i * 2) % 9),
+      },
+    });
+  }
+
+  // Notes partielles pour Mathématiques (PS C) -> statut INCOMPLETE
+  const apprenantsPsC = apprenantsCrees.filter(
+    (a) =>
+      a.statut === StatutApprenant.ACTIF &&
+      a.classe === Classe.PS &&
+      a.specialite === "C",
+  );
+  for (let i = 0; i < Math.max(0, apprenantsPsC.length - 1); i++) {
+    const app = apprenantsPsC[i]!;
+    await prisma.note.create({
+      data: {
+        evaluationId: evalPcMaths1.id,
+        apprenantId: app.id,
+        valeur: 9 + ((i * 3) % 10),
+      },
+    });
+  }
+
+  // 10. Logs et sauvegardes fictives (cohérentes avec la synchro Google Drive)
   await prisma.log.createMany({
     data: [
       {
@@ -892,11 +1053,12 @@ async function main() {
       {
         utilisateurId: utilisateur.id,
         message: "Saisie de l'appel pour la séance de Mathématiques (3ème)",
-        api: "savePresencesAction",
+        api: "enregistrerAppelAction",
       },
     ],
   });
 
+  const driveDejaConfigure = Boolean(parametresSeed.drive_actif && parametresSeed.drive_refresh_token);
   await prisma.sauvegarde.create({
     data: {
       nomFichier: "remedia_2026-12-08_2200.dump",
@@ -904,12 +1066,14 @@ async function main() {
       type: TypeSauvegarde.AUTOMATIQUE,
       etatLocal: EtatSauvegardeLocal.OK,
       etatDrive: EtatSyncDrive.EN_ATTENTE,
-      message: "Sauvegarde de démonstration (hors ligne)",
+      message: driveDejaConfigure
+        ? "Sauvegarde locale prête — en attente de synchronisation vers Google Drive."
+        : "Synchronisation Drive en attente : configurez et liez Google Drive dans Paramètres / Sauvegardes.",
     },
   });
 
   console.log(
-    `Seed terminé : ${totalApprenants + 1} apprenants actifs/statuts, 1 en corbeille, 45 tuteurs, 8 enseignants, 2 années scolaires, 2 examens, modèle Excel généré.`,
+    `Seed terminé : ${totalApprenants + 1} apprenants (actifs/statuts), 1 en corbeille, 45 tuteurs, 8 enseignants, 2 années scolaires, 2 examens, paramètres (dont session inactive & Google Drive) et modèle Excel généré.`,
   );
 }
 

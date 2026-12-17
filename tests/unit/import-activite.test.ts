@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { detecterAppelsEnRetard } from "@/lib/services/activite.service";
+import {
+  agregerActiviteModeles,
+  detecterAppelsEnRetard,
+} from "@/lib/services/activite.service";
 import {
   normaliserDateImport,
   validerLignesApprenants,
@@ -25,6 +28,7 @@ describe("import Excel et détection des appels en retard", () => {
             sexe: "M",
             date_naissance: "14/05/2010",
             classe: "3ème",
+            specialite: "Chinoise",
             etablissement: "Lycée de Biyem-Assi",
             lieu_residence: "Kong",
             malade: "NON",
@@ -52,6 +56,7 @@ describe("import Excel et détection des appels en retard", () => {
             sexe: "M",
             date_naissance: "14/05/2010",
             classe: "3ème",
+            specialite: "Chinoise",
             etablissement: "Lycée de Biyem-Assi",
             lieu_residence: "Kong",
             malade: "NON",
@@ -62,6 +67,8 @@ describe("import Excel et détection des appels en retard", () => {
     );
 
     expect(apercu.valides).toHaveLength(1);
+    expect(apercu.valides[0]?.classe).toBe("3ème");
+    expect(apercu.valides[0]?.specialite).toBe("Chinoise");
     expect(apercu.erreurs).toHaveLength(1);
     expect(apercu.erreurs[0]?.ligne).toBe(3);
     expect(apercu.doublons).toHaveLength(1);
@@ -151,5 +158,79 @@ describe("import Excel et détection des appels en retard", () => {
     expect(retards).toHaveLength(1);
     expect(retards[0]?.seanceId).toBe("s-retard");
     expect(retards[0]?.retardHeures).toBeGreaterThanOrEqual(24);
+  });
+
+  it("formate classe et spécialité dans les retards d'appel et agrège les modèles mis à jour", () => {
+    const retards = detecterAppelsEnRetard(
+      [
+        {
+          id: "s-ses",
+          dateIso: "2026-12-05",
+          dateFr: "05/12/2026",
+          heureFin: "18:00",
+          matiereNom: "Économie",
+          classe: "PA4",
+          specialite: "SES",
+          enseignantNomComplet: "M. NGONO",
+        },
+      ],
+      24,
+      new Date("2026-12-09T14:00:00Z"),
+    );
+    expect(retards[0]?.classe).toBe("PA4");
+    expect(retards[0]?.specialite).toBe("SES");
+    expect(retards[0]?.classeAffichee).toBe("PA4 SES");
+
+    const synthese = agregerActiviteModeles({
+      apprenants: [
+        { id: "a1", classe: "3ème", specialite: "ALL", statut: "ACTIF" },
+        { id: "a2", classe: "3ème", specialite: "ALL", statut: "SUSPENDU" },
+        { id: "a3", classe: "PA4", specialite: "SES", statut: "ACTIF" },
+      ],
+      matieres: [
+        { classe: "3ème", specialite: null },
+        { classe: "PA4", specialite: "SES" },
+      ],
+      nbCoursPlanifies: 2,
+      creneaux: [{ jourSemaine: 1 }, { jourSemaine: 3 }, { jourSemaine: 6 }],
+      seances: [
+        { statut: "TENUE", avecAppel: true },
+        { statut: "PLANIFIEE", avecAppel: false },
+        { statut: "ANNULEE", avecAppel: false },
+      ],
+      nbExamens: 1,
+      evaluations: [
+        { classe: "3ème", specialite: null, notesApprenantIds: ["a1", "a3"] },
+        { classe: "PA4", specialite: "SES", notesApprenantIds: [] },
+      ],
+    });
+
+    expect(synthese.apprenants.actifs).toBe(2);
+    expect(synthese.apprenants.suspendus).toBe(1);
+    expect(synthese.apprenants.parClasseSpecialite.map((l) => [l.libelle, l.actifs, l.total])).toEqual([
+      ["3ème ALL", 1, 2],
+      ["PA4 SES", 1, 1],
+    ]);
+    expect(synthese.pedagogie).toMatchObject({
+      matieresTotal: 2,
+      matieresTroncCommun: 1,
+      matieresSpecialisees: 1,
+      creneauxFixes: 1,
+      creneauxVariables: 2,
+    });
+    expect(synthese.seances).toMatchObject({
+      total: 3,
+      tenues: 1,
+      planifiees: 1,
+      annulees: 1,
+      avecAppel: 1,
+    });
+    expect(synthese.examens).toMatchObject({
+      total: 1,
+      evaluationsTotal: 2,
+      evaluationsRemplies: 1,
+      evaluationsVides: 1,
+      notesSaisies: 2,
+    });
   });
 });

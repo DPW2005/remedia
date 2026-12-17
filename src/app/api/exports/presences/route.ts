@@ -2,9 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { StatutApprenant, StatutPresence } from "@prisma/client";
 import { exigerPermissionServeur } from "@/lib/auth-server";
 import { getAnneeScolaireCourante } from "@/lib/annee-scolaire";
-import { CLASSES_LISTE, getClassesApprenantsPourCours, type ClasseNom } from "@/lib/constants";
+import {
+  CLASSES_LISTE,
+  formaterClasseSpecialite,
+  type ClasseNom,
+} from "@/lib/constants";
 import { formaterDate } from "@/lib/dates";
-import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
+import {
+  classeVersLibelle,
+  NON_SUPPRIME,
+  prisma,
+  whereApprenantsPourClasseCours,
+} from "@/lib/prisma";
 import { calculerTauxPresence } from "@/lib/services/presences.service";
 import { parseDateIsoUtc } from "@/lib/services/seances.service";
 import { genererClasseurExcel } from "@/lib/services/exports/excel-export.service";
@@ -43,6 +52,7 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const format = sp.get("format") === "xlsx" ? "xlsx" : "pdf";
+  const mode = sp.get("mode");
   const seanceId = sp.get("seanceId");
 
   if (seanceId) {
@@ -64,17 +74,42 @@ export async function GET(req: NextRequest) {
     }
 
     const classeCours = classeVersLibelle(seance.coursPlanifie.matiere.classe);
-    const classesConcernees = getClassesApprenantsPourCours(classeCours).map(libelleVersClasse);
 
     const apprenants = await prisma.apprenant.findMany({
       where: {
         ...NON_SUPPRIME,
         anneeScolaireId: seance.anneeScolaireId,
         statut: StatutApprenant.ACTIF,
-        classe: { in: classesConcernees },
+        ...whereApprenantsPourClasseCours(classeCours, seance.coursPlanifie.matiere.specialite),
       },
       orderBy: [{ nom: "asc" }, { prenom: "asc" }],
     });
+
+    const classeLibelle = formaterClasseSpecialite(
+      classeCours,
+      seance.coursPlanifie.matiere.specialite,
+    );
+    const sousTitre = `Séance du ${formaterDate(seance.date)} (${seance.heureDebut}-${seance.heureFin})${seance.salle ? ` · ${seance.salle}` : ""} · Enseignant : ${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`;
+
+    if (mode === "appel") {
+      const pdf = await genererTableauPdf({
+        titre: `Fiche d'appel en salle — ${seance.coursPlanifie.matiere.nom} (${classeLibelle})`,
+        sousTitre,
+        entetes: ["ID", "Noms et Prénoms", "Classe", "Case à cocher"],
+        largeurs: [82, "*", 75, 75],
+        lignes: apprenants.map((a) => [
+          a.id,
+          `${a.nom} ${a.prenom}`,
+          formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite),
+          { type: "checkbox" },
+        ]),
+        resumeBas: [
+          `Effectif total : ${apprenants.length}`,
+          "Signature enseignant : ________________________",
+        ],
+      });
+      return reponseFichier(pdf, "pdf", `remedia_fiche_appel_${seance.id}`);
+    }
 
     const presParApp = new Map(seance.presences.map((p) => [p.apprenantId, p]));
     const lignes = apprenants.map((a) => {
@@ -82,15 +117,14 @@ export async function GET(req: NextRequest) {
       return {
         id: a.id,
         nomPrenom: `${a.nom} ${a.prenom}`,
-        classe: classeVersLibelle(a.classe),
+        classe: formaterClasseSpecialite(classeVersLibelle(a.classe), a.specialite),
         statut: p ? LIBELLE_PRESENCE[p.statut] : "Non pointé",
         motif: p?.motif ?? "—",
       };
     });
 
     const resume = calculerTauxPresence(seance.presences.map((p) => p.statut));
-    const titre = `Liste de présence — ${seance.coursPlanifie.matiere.nom} (${classeCours})`;
-    const sousTitre = `Séance du ${formaterDate(seance.date)} (${seance.heureDebut}-${seance.heureFin}) · Enseignant : ${seance.coursPlanifie.enseignant.nom} ${seance.coursPlanifie.enseignant.prenom}`;
+    const titre = `Liste de présence — ${seance.coursPlanifie.matiere.nom} (${classeLibelle})`;
 
     if (format === "xlsx") {
       const buf = await genererClasseurExcel({
@@ -153,7 +187,7 @@ export async function GET(req: NextRequest) {
       },
       apprenant: {
         ...NON_SUPPRIME,
-        ...(classeFiltre ? { classe: libelleVersClasse(classeFiltre) } : {}),
+        ...(classeFiltre ? whereApprenantsPourClasseCours(classeFiltre) : {}),
       },
     },
     include: {
