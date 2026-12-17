@@ -249,3 +249,29 @@ export function trierResultatsExamen(
     return comparerNom(a, b);
   });
 }
+
+export type TriSaisieNotes = "nom_asc" | "nom_desc" | "id_asc" | "id_desc";
+
+/**
+ * Trie les apprenants d'une évaluation par ID (ordre numérique naturel) ou par Nom,
+ * en sens croissant ou décroissant, avec départage stable sur l'ID.
+ */
+export function trierApprenantsEvaluation<
+  T extends { id: string; nom: string; prenom: string },
+>(apprenants: readonly T[], tri?: string | null): T[] {
+  const copie = [...apprenants];
+  const mode: TriSaisieNotes =
+    tri === "nom_desc" || tri === "id_asc" || tri === "id_desc" ? tri : "nom_asc";
+
+  return copie.sort((a, b) => {
+    if (mode === "id_asc" || mode === "id_desc") {
+      const cmp = a.id.localeCompare(b.id, "fr", { numeric: true });
+      if (cmp !== 0) return mode === "id_desc" ? -cmp : cmp;
+      return `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, "fr");
+    }
+
+    const cmpNom = `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, "fr");
+    if (cmpNom !== 0) return mode === "nom_desc" ? -cmpNom : cmpNom;
+    return a.id.localeCompare(b.id, "fr", { numeric: true });
+  });
+}

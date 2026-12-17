@@ -472,3 +472,317 @@ export async function genererEmploiDuTempsPdf(params: {
     pdfDoc.end();
   });
 }
+
+export interface FicheReportEvaluationInput {
+  evaluationId: string;
+  session: string;
+  periodeFr: string;
+  anneeLibelle: string;
+  matiereNom: string;
+  classeAffichee: string;
+  coefficient: number;
+  enseignantNomComplet: string;
+  apprenants: Array<{
+    id: string;
+    classeAffichee: string;
+  }>;
+}
+
+/**
+ * Génère un document PDF A4 portrait contenant une fiche de report de notes
+ * par évaluation (1 évaluation = nouvelle page avec en-tête complet et cases Note / 20).
+ */
+export async function genererFichesReportNotesPdf(params: {
+  examenNom: string;
+  fiches: FicheReportEvaluationInput[];
+}): Promise<Buffer> {
+  const printer = creerPrinter();
+  const logo = lireLogoBase64();
+  const dateGeneration = formaterDateHeure(new Date());
+
+  const sections: Content[] = [];
+
+  params.fiches.forEach((fiche, ficheIdx) => {
+    const enteteLogo: Content = logo
+      ? {
+          columns: [
+            { image: logo, width: 34, margin: [0, 0, 10, 0] },
+            {
+              width: "*",
+              stack: [
+                {
+                  text: `${APP_IDENTITY.nom} — Fiche de report de notes`,
+                  fontSize: 13,
+                  bold: true,
+                  color: VERT_CRECK,
+                },
+                {
+                  text: `Session : ${fiche.session} (${fiche.periodeFr}) · Année scolaire ${fiche.anneeLibelle}`,
+                  fontSize: 8.5,
+                  color: "#4c6356",
+                  margin: [0, 2, 0, 0],
+                },
+              ],
+            },
+            {
+              width: "auto",
+              alignment: "right",
+              stack: [
+                {
+                  text: `Fiche ${ficheIdx + 1} / ${params.fiches.length}`,
+                  fontSize: 8.5,
+                  bold: true,
+                  color: VERT_CRECK,
+                },
+                { text: "CCRN · CRECK", fontSize: 7.5, color: "#64748b" },
+              ],
+            },
+          ],
+          ...(ficheIdx > 0 ? { pageBreak: "before" as const } : {}),
+          margin: [0, 0, 0, 6] as [number, number, number, number],
+        }
+      : {
+          columns: [
+            {
+              width: "*",
+              stack: [
+                {
+                  text: `${APP_IDENTITY.nom} — Fiche de report de notes`,
+                  fontSize: 13,
+                  bold: true,
+                  color: VERT_CRECK,
+                },
+                {
+                  text: `Session : ${fiche.session} (${fiche.periodeFr}) · Année scolaire ${fiche.anneeLibelle}`,
+                  fontSize: 8.5,
+                  color: "#4c6356",
+                  margin: [0, 2, 0, 0],
+                },
+              ],
+            },
+            {
+              width: "auto",
+              alignment: "right",
+              text: `Fiche ${ficheIdx + 1} / ${params.fiches.length}`,
+              fontSize: 8.5,
+              bold: true,
+              color: VERT_CRECK,
+            },
+          ],
+          ...(ficheIdx > 0 ? { pageBreak: "before" as const } : {}),
+          margin: [0, 0, 0, 6] as [number, number, number, number],
+        };
+
+    sections.push(enteteLogo);
+
+    // Cartouche récapitulatif de l'évaluation : Enseignant, Matière, Classe, Coefficient, Session
+    sections.push({
+      margin: [0, 0, 0, 10] as [number, number, number, number],
+      table: {
+        widths: ["*", "*", "auto"],
+        body: [
+          [
+            {
+              text: [
+                { text: "Matière : ", bold: true, color: VERT_CRECK },
+                { text: fiche.matiereNom, bold: true },
+              ],
+              fillColor: "#f7faf8",
+              margin: [6, 5, 6, 5],
+            },
+            {
+              text: [
+                { text: "Classe : ", bold: true, color: VERT_CRECK },
+                { text: fiche.classeAffichee, bold: true },
+              ],
+              fillColor: "#f7faf8",
+              margin: [6, 5, 6, 5],
+            },
+            {
+              text: [
+                { text: "Coefficient : ", bold: true, color: VERT_CRECK },
+                { text: String(fiche.coefficient), bold: true },
+              ],
+              fillColor: "#f7faf8",
+              margin: [6, 5, 10, 5],
+            },
+          ],
+          [
+            {
+              text: [
+                { text: "Enseignant : ", bold: true, color: VERT_CRECK },
+                { text: fiche.enseignantNomComplet },
+              ],
+              fillColor: "#ffffff",
+              margin: [6, 5, 6, 5],
+            },
+            {
+              colSpan: 2,
+              text: [
+                { text: "Session : ", bold: true, color: VERT_CRECK },
+                { text: `${fiche.session} · ${fiche.anneeLibelle}` },
+              ],
+              fillColor: "#ffffff",
+              margin: [6, 5, 6, 5],
+            },
+            {},
+          ],
+        ],
+      },
+      layout: {
+        hLineColor: () => BORDURE,
+        vLineColor: () => BORDURE,
+        hLineWidth: () => 0.6,
+        vLineWidth: () => 0.6,
+      },
+    });
+
+    if (fiche.apprenants.length === 0) {
+      sections.push({
+        text: "Aucun apprenant actif concerné pour cette évaluation.",
+        italics: true,
+        color: "#64748b",
+        margin: [0, 8, 0, 12],
+      });
+    } else {
+      const corpsEleves: TableCell[][] = [
+        [
+          { text: "N°", style: "th", alignment: "center" },
+          { text: "ID Élève", style: "th" },
+          { text: "Classe", style: "th" },
+          { text: "Note / 20", style: "th", alignment: "center" },
+        ],
+        ...fiche.apprenants.map((el, idx): TableCell[] => {
+          const fill = idx % 2 === 1 ? "#f7faf8" : undefined;
+          return [
+            { text: String(idx + 1), style: "td", alignment: "center", fillColor: fill },
+            { text: el.id, style: "td", bold: true, fillColor: fill },
+            { text: el.classeAffichee, style: "td", fillColor: fill },
+            {
+              columns: [
+                { width: "*", text: "" },
+                {
+                  width: 48,
+                  canvas: [
+                    {
+                      type: "rect",
+                      x: 0,
+                      y: 0,
+                      w: 48,
+                      h: 13,
+                      lineWidth: 0.9,
+                      lineColor: "#334155",
+                    },
+                  ],
+                },
+                {
+                  width: 24,
+                  text: " / 20",
+                  fontSize: 7.5,
+                  color: "#475569",
+                  margin: [2, 2, 0, 0],
+                },
+                { width: "*", text: "" },
+              ],
+              margin: [2, 2, 2, 2],
+              fillColor: fill,
+            },
+          ];
+        }),
+      ];
+
+      sections.push({
+        table: {
+          headerRows: 1,
+          dontBreakRows: true,
+          widths: [26, "*", 90, 96],
+          body: corpsEleves,
+        },
+        layout: {
+          hLineColor: () => BORDURE,
+          vLineColor: () => BORDURE,
+          hLineWidth: () => 0.5,
+          vLineWidth: () => 0.5,
+        },
+      });
+    }
+
+    sections.push({
+      margin: [0, 10, 0, 0] as [number, number, number, number],
+      table: {
+        widths: ["*", "*"],
+        body: [
+          [
+            {
+              text: `Effectif composant l'évaluation : ${fiche.apprenants.length} apprenant(s)`,
+              style: "resume",
+              fillColor: VERT_CLAIR,
+              margin: [6, 5, 6, 5],
+            },
+            {
+              text: "Date & signature enseignant : _______________________",
+              style: "resume",
+              alignment: "right",
+              fillColor: VERT_CLAIR,
+              margin: [6, 5, 6, 5],
+            },
+          ],
+        ],
+      },
+      layout: "noBorders",
+    });
+  });
+
+  const docDef: TDocumentDefinitions = {
+    pageSize: "A4",
+    pageOrientation: "portrait",
+    pageMargins: [26, 28, 26, 34],
+    defaultStyle: {
+      font: "Roboto",
+      fontSize: 8.5,
+      color: "#0f1f17",
+    },
+    styles: {
+      th: {
+        bold: true,
+        fontSize: 8.5,
+        color: "#ffffff",
+        fillColor: VERT_CRECK,
+        margin: [3, 4, 3, 4],
+      },
+      td: { fontSize: 8, margin: [3, 3, 3, 3] },
+      resume: { fontSize: 8, bold: true, color: VERT_CRECK },
+    },
+    info: {
+      title: `Fiches de report de notes — ${params.examenNom}`,
+      author: `${APP_IDENTITY.nom} — ${APP_IDENTITY.signature}`,
+    },
+    footer: (currentPage: number, pageCount: number) => ({
+      columns: [
+        {
+          text: `${APP_IDENTITY.nom} · ${APP_IDENTITY.signature} · Généré le ${dateGeneration}`,
+          fontSize: 7.5,
+          color: "#4c6356",
+          margin: [26, 0, 0, 0],
+        },
+        {
+          text: `Page ${currentPage} / ${pageCount}`,
+          alignment: "right",
+          fontSize: 7.5,
+          color: "#4c6356",
+          margin: [0, 0, 26, 0],
+        },
+      ],
+    }),
+    content: sections,
+  };
+
+  return new Promise<Buffer>((resolve, reject) => {
+    const pdfDoc = printer.createPdfKitDocument(docDef);
+    const chunks: Buffer[] = [];
+    pdfDoc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    pdfDoc.on("end", () => resolve(Buffer.concat(chunks)));
+    pdfDoc.on("error", (err: Error) => reject(err));
+    pdfDoc.end();
+  });
+}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { genererClasseurExcel } from "@/lib/services/exports/excel-export.service";
 import {
   genererEmploiDuTempsPdf,
+  genererFichesReportNotesPdf,
   genererTableauPdf,
 } from "@/lib/services/exports/pdf-export.service";
 
@@ -113,5 +114,44 @@ describe("exports PDF et Excel — surbrillance rouge des refusés", () => {
 
     expect(pdf.subarray(0, 5).toString("utf8")).toBe("%PDF-");
     expect(pdf.length).toBeGreaterThan(1000);
+  });
+
+  it("génère un PDF multi-pages de fiches de report de notes par évaluation", async () => {
+    const pdf = await genererFichesReportNotesPdf({
+      examenNom: "Séquence 1",
+      fiches: [
+        {
+          evaluationId: "ev-1",
+          session: "Séquence 1",
+          periodeFr: "26/10/2026 — 31/10/2026",
+          anneeLibelle: "2026-2027",
+          matiereNom: "Mathématiques",
+          classeAffichee: "3ème (Tronc commun)",
+          coefficient: 4,
+          enseignantNomComplet: "TCHOUNKEU Marcel",
+          apprenants: [
+            { id: "REM-2027-0001", classeAffichee: "3ème ALL" },
+            { id: "REM-2027-0002", classeAffichee: "3ème ESP" },
+          ],
+        },
+        {
+          evaluationId: "ev-2",
+          session: "Séquence 1",
+          periodeFr: "26/10/2026 — 31/10/2026",
+          anneeLibelle: "2026-2027",
+          matiereNom: "Allemand",
+          classeAffichee: "3ème ALL",
+          coefficient: 2,
+          enseignantNomComplet: "NGA Brigitte",
+          apprenants: [
+            { id: "REM-2027-0001", classeAffichee: "3ème ALL" },
+          ],
+        },
+      ],
+    });
+
+    expect(pdf.subarray(0, 5).toString("utf8")).toBe("%PDF-");
+    const nbPages = (pdf.toString("latin1").match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+    expect(nbPages).toBe(2);
   });
 });

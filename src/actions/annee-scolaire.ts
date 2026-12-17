@@ -10,7 +10,10 @@ import {
   extraireClasseEtSpecialite,
   normaliserSpecialite,
 } from "@/lib/constants";
-import { genererProchainCodeApprenant } from "@/lib/id-generator";
+import {
+  extraireAnneeCodeApprenant,
+  genererProchainCodeApprenant,
+} from "@/lib/id-generator";
 import { libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { parseDateIsoUtc } from "@/lib/services/seances.service";
 import type { ResultatAction } from "./pedagogie";
@@ -183,7 +186,7 @@ export async function passageNouvelleAnneeAction(
       return { ok: false, erreur: "L'année cible doit être au statut EN_COURS." };
     }
 
-    const anneeCode = cible.dateDebut.getUTCFullYear();
+    const anneeCode = extraireAnneeCodeApprenant(cible);
     const maintenant = new Date();
     let nbAppReconduits = 0;
     let nbCoursReconduits = 0;

@@ -1,9 +1,11 @@
+import fs from "node:fs";
 import { expect, test } from "@playwright/test";
 
 test.describe("Recette Remedia (desktop & mobile)", () => {
   test("connexion, navigation métier, contrôle des rôles et responsive 360/768/1280", async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     // 1. Connexion en tant qu'UTILISATEUR (membre CCRN)
     await page.goto("/connexion");
     await expect(page.getByText("Connexion à Remedia")).toBeVisible();
@@ -12,7 +14,7 @@ test.describe("Recette Remedia (desktop & mobile)", () => {
     await page.getByLabel("Mot de passe").fill("User@2026!");
     await page.getByRole("button", { name: "Se connecter" }).click();
 
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/", { timeout: 15_000 });
     await expect(
       page.getByRole("heading", { name: "Tableau de bord — Remedia" }),
     ).toBeVisible();
@@ -37,6 +39,15 @@ test.describe("Recette Remedia (desktop & mobile)", () => {
 
     await page.goto("/examens");
     await expect(page.getByRole("heading", { name: "Examens & Notes" })).toBeVisible();
+    await page.getByRole("button", { name: "Fiches de report (PDF)" }).first().click();
+    await expect(page.getByText(/Fiches de report de notes \(PDF\)/)).toBeVisible();
+    await expect(page.getByLabel("Choisir l'évaluation à prévisualiser")).toBeVisible();
+    const dlPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: /Télécharger toutes les fiches PDF/ }).click();
+    const dl = await dlPromise;
+    expect(dl.suggestedFilename()).toMatch(/^remedia_fiches_notes_.*\.pdf$/);
+    const dlPath = await dl.path();
+    expect(fs.readFileSync(dlPath!).subarray(0, 5).toString()).toBe("%PDF-");
 
     // 4. Vérification responsive (aucun débordement horizontal) aux largeurs 320, 425, 768, 1024 et 1280 px
     for (const url of ["/", "/apprenants", "/apprenants/badges", "/tuteurs"]) {

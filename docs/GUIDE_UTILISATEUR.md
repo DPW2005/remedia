@@ -64,14 +64,14 @@ Dans le menu latéral, ouvrez **Cours & Créneaux** (4 onglets) :
 ## 6. Saisir les notes, consulter les résultats et exporter (`/examens`)
 
 1. **Examens & Évaluations** : créez un examen (ex. *Séquence 2*), puis ajoutez les évaluations par cours (matière-classe).
-2. **Saisie des notes** : cliquez sur **Saisir les notes** sur une évaluation. Saisissez une note sur 20 (décimales autorisées). Laissez la case vide si la note est manquante (une case vide est distincte de `0`).
+2. **Saisie des notes** : cliquez sur **Saisir les notes** sur une évaluation. Vous pouvez trier la liste par **ID** ou par **Nom** (croissant / décroissant) sans perdre les notes en cours de saisie. Saisissez une note sur 20 (décimales autorisées). Laissez la case vide si la note est manquante (une case vide est distincte de `0`).
 3. **Résultats d'un examen par classe** : cliquez sur **Résultats par classe** puis choisissez la classe. Remedia affiche les notes par matière (y compris le tronc commun), la moyenne pondérée par coefficients, le rang (ex aequo gérés : 1, 1, 3…) et la décision (**Admis** / **Refusé** selon le seuil configuré). Les apprenants ayant au moins une note manquante apparaissent en haut du tableau avec la mention **Incomplet**.
 4. **Relevé individuel** : ouvrez la fiche d'un apprenant (`/apprenants/[id]`) pour consulter sa synthèse de présence et son relevé de notes par examen.
 5. **Exports PDF et Excel** :
    - **Apprenants & Tuteurs** : boutons **Exporter PDF** et **Exporter Excel** avec aperçu préalable sur `/apprenants` et `/tuteurs`.
    - **Listes de présence** : par séance depuis la feuille d'appel (liste d'appel en salle).
    - **Emploi du temps hebdomadaire** : boutons **PDF** et **Excel** avec aperçu préalable sur `/emploi-du-temps`.
-   - **Évaluation & Résultats d'examen par classe** : boutons **Export PDF** et **Export Excel** avec aperçu préalable en haut de chaque vue.
+   - **Évaluation & Résultats d'examen par classe** : boutons **Export PDF** et **Export Excel** avec aperçu préalable en haut de chaque vue, ainsi que **Fiches de report (PDF)** à côté de **Résultats par classe** sur chaque examen (génère une fiche par évaluation avec enseignant, matière, classe, coefficient, session et tableau anonymisé des **ID des élèves par ordre croissant** avec cases **Note / 20**).
 
 ---
 

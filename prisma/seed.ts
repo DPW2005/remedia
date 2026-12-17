@@ -20,7 +20,10 @@ import {
   serialiserParametre,
   type ParametresApplication,
 } from "../src/lib/parametres";
-import { formaterCodeApprenant } from "../src/lib/id-generator";
+import {
+  extraireAnneeCodeApprenant,
+  formaterCodeApprenant,
+} from "../src/lib/id-generator";
 
 const prisma = new PrismaClient();
 
@@ -134,7 +137,7 @@ async function genererModeleExcel() {
     { header: "note", key: "note", width: 10 },
   ];
   fNotes.addRow({
-    apprenant_id: "REM-2026-0001",
+    apprenant_id: "REM-2027-0001",
     examen: "Séquence 1",
     matiere: "Mathématiques",
     classe: "3ème",
@@ -645,6 +648,7 @@ async function main() {
 
   const apprenantsCrees = [];
   const totalApprenants = 102;
+  const anneeCodeSeed = extraireAnneeCodeApprenant(anneeEnCours);
 
   for (let i = 1; i <= totalApprenants; i++) {
     const sexe = i % 2 === 0 ? Sexe.F : Sexe.M;
@@ -670,7 +674,7 @@ async function main() {
     const detailsMaladie = malade ? (i === 36 ? null : "Asthme léger — inhalateur en sac") : null;
     // Anomalie volontaire sur i === 15 : apprenant sans tuteur
     const tuteurId = i === 15 ? null : tuteurs[i % tuteurs.length]!.id;
-    const id = formaterCodeApprenant(2026, i);
+    const id = formaterCodeApprenant(anneeCodeSeed, i);
     const dateNaiss = dateUtc(2007 + (i % 4), 1 + (i % 12), 1 + (i % 27));
     const aBadge = i % 3 === 0 && statut === StatutApprenant.ACTIF;
 
@@ -684,7 +688,10 @@ async function main() {
         dateNaissance: dateNaiss,
         classe,
         specialite,
-        matriculeScolaire: i % 10 === 0 ? null : `26REM${String(i).padStart(4, "0")}`,
+        matriculeScolaire:
+          i % 10 === 0
+            ? null
+            : `${String(anneeCodeSeed).slice(-2)}REM${String(i).padStart(4, "0")}`,
         malade,
         detailsMaladie,
         lieuResidence: QUARTIERS[i % QUARTIERS.length]!,
@@ -727,11 +734,11 @@ async function main() {
     apprenantsCrees.push(app);
   }
 
-  // Doublon volontaire (même nom, prénom et date de naissance que REM-2026-0001)
+  // Doublon volontaire (même nom, prénom et date de naissance que REM-2027-0001)
   const premier = apprenantsCrees[0]!;
   const doublon = await prisma.apprenant.create({
     data: {
-      id: formaterCodeApprenant(2026, totalApprenants + 1),
+      id: formaterCodeApprenant(anneeCodeSeed, totalApprenants + 1),
       nom: premier.nom,
       prenom: premier.prenom,
       sexe: premier.sexe,
@@ -766,7 +773,7 @@ async function main() {
   // 2 apprenants dans la corbeille
   await prisma.apprenant.create({
     data: {
-      id: formaterCodeApprenant(2026, totalApprenants + 2),
+      id: formaterCodeApprenant(anneeCodeSeed, totalApprenants + 2),
       nom: "KENGNE_SUPPRIME",
       prenom: "Fabrice",
       sexe: Sexe.M,
@@ -785,7 +792,7 @@ async function main() {
   });
 
   await prisma.compteurCode.create({
-    data: { cle: "apprenant_2026", valeur: totalApprenants + 2 },
+    data: { cle: `apprenant_${anneeCodeSeed}`, valeur: totalApprenants + 2 },
   });
 
   // 8. Séances sur plusieurs semaines + Présences variées + 1 séance passée sans appel (anomalie)

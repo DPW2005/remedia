@@ -9,7 +9,10 @@ import {
   formaterClasseSpecialite,
   resoudreClasseEffectiveApprenant,
 } from "@/lib/constants";
-import { genererProchainCodeApprenant } from "@/lib/id-generator";
+import {
+  extraireAnneeCodeApprenant,
+  genererProchainCodeApprenant,
+} from "@/lib/id-generator";
 import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import {
   lireLignesFeuilleExcel,
@@ -185,7 +188,7 @@ export async function executerImportExcelAction(
     }
 
     const maintenant = new Date();
-    const anneeCode = annee.dateDebut.getUTCFullYear();
+    const anneeCode = extraireAnneeCodeApprenant(annee);
 
     await prisma.$transaction(async (tx) => {
       if (apercu.type === "TUTEURS") {

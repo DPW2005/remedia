@@ -7,6 +7,9 @@ import {
   AlertTriangle,
   Award,
   ClipboardEdit,
+  Download,
+  Eye,
+  FileText,
   Pencil,
   Plus,
   RotateCcw,
@@ -50,6 +53,7 @@ import {
   filtrerEvaluationsExamen,
   type StatutEvaluation,
 } from "@/lib/services/notes.service";
+import type { FicheReportEvaluationInput } from "@/lib/services/exports/pdf-export.service";
 
 export interface EvaluationExamenDto {
   id: string;
@@ -183,6 +187,7 @@ function ExamenCard({
   onOuvrirEditionExam,
   onDemanderSuppressionExam,
   onSupprimerEvaluation,
+  onOuvrirFichesReport,
 }: {
   ex: ExamenDto;
   evaluationsPreFiltrees: EvaluationExamenDto[];
@@ -194,6 +199,7 @@ function ExamenCard({
   onOuvrirEditionExam: (ex: ExamenDto) => void;
   onDemanderSuppressionExam: (ex: ExamenDto) => void;
   onSupprimerEvaluation: (evalId: string) => void;
+  onOuvrirFichesReport: (ex: ExamenDto) => void;
 }) {
   const [filtreClasse, setFiltreClasse] = useState("TOUTES");
   const [filtreSpecialite, setFiltreSpecialite] = useState("TOUTES");
@@ -261,6 +267,16 @@ function ExamenCard({
               <Award className="h-4 w-4" />
               Résultats par classe
             </Link>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={ex.evaluations.length === 0}
+            onClick={() => onOuvrirFichesReport(ex)}
+          >
+            <FileText className="h-4 w-4" />
+            Fiches de report (PDF)
           </Button>
           {!lectureSeule && (
             <>
@@ -499,6 +515,74 @@ export function ExamensWorkspace({
   const [coursIdEval, setCoursIdEval] = useState("");
   const [erreurEval, setErreurEval] = useState<string | null>(null);
 
+  // Modal Fiches de report de notes (toutes les évaluations d'un examen)
+  const [examFichesReport, setExamFichesReport] = useState<ExamenDto | null>(null);
+  const [fichesReportData, setFichesReportData] = useState<FicheReportEvaluationInput[]>([]);
+  const [ficheIndexApercu, setFicheIndexApercu] = useState(0);
+  const [chargementFiches, setChargementFiches] = useState(false);
+  const [telechargementFiches, setTelechargementFiches] = useState(false);
+  const [erreurFiches, setErreurFiches] = useState<string | null>(null);
+
+  async function ouvrirFichesReport(ex: ExamenDto) {
+    setExamFichesReport(ex);
+    setFichesReportData([]);
+    setFicheIndexApercu(0);
+    setErreurFiches(null);
+    setChargementFiches(true);
+    try {
+      const res = await fetch(
+        `/api/exports/examen/fiches-notes?examenId=${encodeURIComponent(ex.id)}&format=json`,
+      );
+      const data = (await res.json().catch(() => null)) as {
+        fiches?: FicheReportEvaluationInput[];
+        erreur?: string;
+      } | null;
+      if (!res.ok || !data?.fiches) {
+        throw new Error(data?.erreur ?? "Impossible de charger les fiches de report de notes.");
+      }
+      setFichesReportData(data.fiches);
+    } catch (err) {
+      setErreurFiches(err instanceof Error ? err.message : "Erreur de chargement.");
+    } finally {
+      setChargementFiches(false);
+    }
+  }
+
+  async function telechargerFichesReportPdf() {
+    if (!examFichesReport) return;
+    setTelechargementFiches(true);
+    try {
+      const res = await fetch(
+        `/api/exports/examen/fiches-notes?examenId=${encodeURIComponent(examFichesReport.id)}`,
+      );
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { erreur?: string } | null;
+        throw new Error(data?.erreur ?? "Impossible de générer le PDF.");
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get("content-disposition") ?? "";
+      const matchNom = disposition.match(/filename="([^"]+)"/);
+      const slug = examFichesReport.nom.replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const nomFichier = matchNom?.[1] ?? `remedia_fiches_notes_${slug}.pdf`;
+
+      const url = URL.createObjectURL(blob);
+      const lien = document.createElement("a");
+      lien.href = url;
+      lien.download = nomFichier;
+      document.body.appendChild(lien);
+      lien.click();
+      lien.remove();
+      URL.revokeObjectURL(url);
+
+      toast.success("Fiches de report de notes générées en PDF.");
+      setExamFichesReport(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur lors de l'export PDF.");
+    } finally {
+      setTelechargementFiches(false);
+    }
+  }
+
   function ouvrirCreationExam() {
     setExamEditId(undefined);
     setExamNom("");
@@ -688,6 +772,7 @@ export function ExamensWorkspace({
                 onOuvrirEditionExam={ouvrirEditionExam}
                 onDemanderSuppressionExam={setExamASupprimer}
                 onSupprimerEvaluation={supprimerEvaluation}
+                onOuvrirFichesReport={ouvrirFichesReport}
               />
             ))
           )}
@@ -824,6 +909,172 @@ export function ExamensWorkspace({
               onClick={confirmerSuppressionExam}
             >
               Supprimer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Aperçu & export PDF des fiches de report de notes par évaluation */}
+      <Dialog
+        open={Boolean(examFichesReport)}
+        onOpenChange={(o) => !o && !telechargementFiches && setExamFichesReport(null)}
+      >
+        <DialogContent className="max-w-5xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5 text-primary" />
+              Fiches de report de notes (PDF) — {examFichesReport?.nom}
+            </DialogTitle>
+            <DialogDescription>
+              Une fiche par évaluation (1 page A4 minimum chacune) avec enseignant, matière, classe,
+              coefficient, session et tableau anonymisé des ID des élèves par ordre croissant avec
+              case de note sur 20 pour toutes les évaluations de l&apos;examen.
+            </DialogDescription>
+          </DialogHeader>
+
+          {chargementFiches ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              Préparation des fiches de report de notes...
+            </p>
+          ) : erreurFiches ? (
+            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {erreurFiches}
+            </p>
+          ) : fichesReportData.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Aucune évaluation trouvée pour cet examen.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <label className="flex flex-1 items-center gap-2 text-xs font-medium">
+                  <span className="shrink-0 text-muted-foreground">
+                    Évaluation à prévisualiser ({fichesReportData.length} fiche(s) au total) :
+                  </span>
+                  <select
+                    aria-label="Choisir l'évaluation à prévisualiser"
+                    value={Math.min(ficheIndexApercu, fichesReportData.length - 1)}
+                    onChange={(e) => setFicheIndexApercu(Number(e.target.value))}
+                    className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs sm:max-w-md"
+                  >
+                    {fichesReportData.map((f, idx) => (
+                      <option key={f.evaluationId} value={idx}>
+                        Fiche {idx + 1}/{fichesReportData.length} — {f.classeAffichee} ·{" "}
+                        {f.matiereNom} ({f.apprenants.length} élève(s))
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {(() => {
+                const ficheCourante =
+                  fichesReportData[Math.min(ficheIndexApercu, fichesReportData.length - 1)]!;
+                return (
+                  <div className="max-h-[55vh] space-y-3 overflow-y-auto rounded-md border p-3">
+                    <div className="grid grid-cols-1 gap-2 rounded-md border bg-[#f7faf8] p-3 text-xs dark:bg-muted/30 sm:grid-cols-3">
+                      <p>
+                        <span className="font-semibold text-primary">Matière :</span>{" "}
+                        <span className="font-bold">{ficheCourante.matiereNom}</span>
+                      </p>
+                      <p>
+                        <span className="font-semibold text-primary">Classe :</span>{" "}
+                        <span className="font-bold">{ficheCourante.classeAffichee}</span>
+                      </p>
+                      <p>
+                        <span className="font-semibold text-primary">Coefficient :</span>{" "}
+                        <span className="font-bold">{ficheCourante.coefficient}</span>
+                      </p>
+                      <p>
+                        <span className="font-semibold text-primary">Enseignant :</span>{" "}
+                        {ficheCourante.enseignantNomComplet}
+                      </p>
+                      <p className="sm:col-span-2">
+                        <span className="font-semibold text-primary">Session :</span>{" "}
+                        {ficheCourante.session} ({ficheCourante.periodeFr}) ·{" "}
+                        {ficheCourante.anneeLibelle}
+                      </p>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-md border">
+                      <table className="w-full border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#14532d] text-white">
+                            <th className="border border-emerald-900/40 px-2 py-1.5 text-center">
+                              N°
+                            </th>
+                            <th className="border border-emerald-900/40 px-2.5 py-1.5 text-left">
+                              ID Élève
+                            </th>
+                            <th className="border border-emerald-900/40 px-2.5 py-1.5 text-left">
+                              Classe
+                            </th>
+                            <th className="border border-emerald-900/40 px-2.5 py-1.5 text-center">
+                              Note / 20
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {ficheCourante.apprenants.length === 0 ? (
+                            <tr>
+                              <td
+                                colSpan={4}
+                                className="px-3 py-6 text-center text-muted-foreground"
+                              >
+                                Aucun apprenant actif concerné pour cette évaluation.
+                              </td>
+                            </tr>
+                          ) : (
+                            ficheCourante.apprenants.map((el, idx) => (
+                              <tr
+                                key={el.id}
+                                className={idx % 2 === 1 ? "bg-[#f7faf8] dark:bg-muted/30" : "bg-card"}
+                              >
+                                <td className="border border-border px-2 py-1.5 text-center">
+                                  {idx + 1}
+                                </td>
+                                <td className="border border-border px-2.5 py-1.5 font-mono font-semibold">
+                                  {el.id}
+                                </td>
+                                <td className="border border-border px-2.5 py-1.5">
+                                  {el.classeAffichee}
+                                </td>
+                                <td className="border border-border px-2.5 py-1.5 text-center">
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                                    <span className="inline-block h-4 w-12 rounded-[2px] border border-slate-600 bg-white dark:bg-background" />
+                                    / 20
+                                  </span>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={telechargementFiches}
+              onClick={() => setExamFichesReport(null)}
+            >
+              Fermer
+            </Button>
+            <Button
+              type="button"
+              disabled={telechargementFiches || chargementFiches || fichesReportData.length === 0}
+              onClick={telechargerFichesReportPdf}
+            >
+              <Download className="h-4 w-4" />
+              {telechargementFiches
+                ? "Génération en cours..."
+                : `Télécharger toutes les fiches PDF (${fichesReportData.length})`}
             </Button>
           </DialogFooter>
         </DialogContent>

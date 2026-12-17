@@ -8,7 +8,10 @@ import {
   prisma,
   whereApprenantsPourClasseCours,
 } from "@/lib/prisma";
-import { calculerStatsEvaluation } from "@/lib/services/notes.service";
+import {
+  calculerStatsEvaluation,
+  trierApprenantsEvaluation,
+} from "@/lib/services/notes.service";
 import { genererClasseurExcel } from "@/lib/services/exports/excel-export.service";
 import { genererTableauPdf } from "@/lib/services/exports/pdf-export.service";
 
@@ -22,6 +25,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const evaluationId = sp.get("evaluationId");
   const format = sp.get("format") === "xlsx" ? "xlsx" : "pdf";
+  const tri = sp.get("tri");
   if (!evaluationId) {
     return NextResponse.json({ erreur: "Paramètre evaluationId requis" }, { status: 400 });
   }
@@ -55,7 +59,7 @@ export async function GET(req: NextRequest) {
     ev.notes.map((n) => [n.apprenantId, n.valeur !== null ? Number(n.valeur) : null]),
   );
 
-  const lignes = apprenants.map((a) => {
+  const lignes = trierApprenantsEvaluation(apprenants, tri).map((a) => {
     const val = notesMap.get(a.id) ?? null;
     return {
       id: a.id,

@@ -6,6 +6,7 @@ import {
   calculerStatsResultatsExamen,
   determinerStatutEvaluation,
   filtrerEvaluationsExamen,
+  trierApprenantsEvaluation,
   trierResultatsExamen,
 } from "@/lib/services/notes.service";
 import { noteItemSchema } from "@/lib/validators/examens";
@@ -234,5 +235,34 @@ describe("calcul des moyennes pondérées, rangs et décisions d'examen", () => 
     expect(
       trierResultatsExamen(lignesExport, "ev_ev-fr", "desc").map((l) => l.apprenantId),
     ).toEqual(["REM-2026-0001", "REM-2026-0003", "REM-2026-0004"]);
+  });
+
+  it("trie les apprenants en saisie de notes par Nom ou par ID (asc/desc)", () => {
+    const eleves = [
+      { id: "REM-2027-0010", nom: "ATEBA", prenom: "Jean" },
+      { id: "REM-2027-0002", nom: "ZANG", prenom: "Lucie" },
+      { id: "REM-2027-0005", nom: "FOTSING", prenom: "Paul" },
+    ];
+
+    expect(trierApprenantsEvaluation(eleves, "nom_asc").map((e) => e.nom)).toEqual([
+      "ATEBA",
+      "FOTSING",
+      "ZANG",
+    ]);
+    expect(trierApprenantsEvaluation(eleves, "nom_desc").map((e) => e.nom)).toEqual([
+      "ZANG",
+      "FOTSING",
+      "ATEBA",
+    ]);
+    expect(trierApprenantsEvaluation(eleves, "id_asc").map((e) => e.id)).toEqual([
+      "REM-2027-0002",
+      "REM-2027-0005",
+      "REM-2027-0010",
+    ]);
+    expect(trierApprenantsEvaluation(eleves, "id_desc").map((e) => e.id)).toEqual([
+      "REM-2027-0010",
+      "REM-2027-0005",
+      "REM-2027-0002",
+    ]);
   });
 });
