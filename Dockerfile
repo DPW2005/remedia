@@ -31,6 +31,7 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV DATABASE_URL="postgresql://remedia:build@localhost:5432/remedia?schema=public"
+ENV DIRECT_URL="postgresql://remedia:build@localhost:5432/remedia?schema=public"
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npx prisma generate
 RUN npm run build
