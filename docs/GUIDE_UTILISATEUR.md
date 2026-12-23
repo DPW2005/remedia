@@ -21,11 +21,11 @@ Dans le menu latéral, ouvrez **Cours & Créneaux** (4 onglets) :
 
 1. **Départements** : créez les disciplines (ex. *Mathématiques*, *Physique-Chimie*) et désignez éventuellement un enseignant responsable.
 2. **Enseignants** : enregistrez les enseignants avec leur téléphone et leur département.
-3. **Matières** : définissez chaque couple `(Matière, Classe)` avec son **coefficient** (ex. *Mathématiques — 3ème, coeff. 4*).
+3. **Matières** : définissez chaque couple `(Matière, Classe, Spécialité ou Tronc commun)` avec son **coefficient** (ex. *Mathématiques — 3ème (Tronc commun), coeff. 4*).
 4. **Cours & Créneaux** :
    - Cliquez sur **Nouveau cours** pour associer une matière-classe à un enseignant.
-   - Sur la ligne du cours, cliquez sur **+ Créneau** pour ajouter un ou plusieurs jours/horaires (les heures peuvent varier d'un jour à l'autre, avec une salle optionnelle).
-   - Remedia bloque automatiquement tout chevauchement pour un **même enseignant**, une **même salle** ou des **classes partageant des élèves** (par exemple *3ème* et *3èmeALL*, *PS* et *PC*, *TS* et *TD*).
+   - Sur la ligne du cours, cliquez sur **+ Créneau** pour ajouter un ou plusieurs jours/horaires : du **lundi au vendredi** (sauf mercredi), le créneau est fixé à **16h00 – 18h00** ; les **mercredi, samedi et dimanche** sont librement modifiables, avec une salle optionnelle.
+   - Remedia bloque automatiquement tout chevauchement pour un **même enseignant**, une **même salle** ou des **classes partageant des élèves** (par exemple *3ème* Tronc commun et *3ème ALL*, *PS* et *PC*, *TS* et *TD*).
 
 ---
 
@@ -34,29 +34,32 @@ Dans le menu latéral, ouvrez **Cours & Créneaux** (4 onglets) :
 1. **Tuteurs (`/tuteurs`)** : consultez ou ajoutez les parents et responsables légaux (un même tuteur peut suivre plusieurs apprenants).
 2. **Inscrire un apprenant (`/apprenants`)** :
    - Cliquez sur **Inscrire un apprenant**.
-   - Remedia génère automatiquement un identifiant structuré (ex. `REM-2026-0104`).
+   - Remedia génère automatiquement un identifiant structuré basé sur la 2ᵉ année de l'année scolaire active (ex. `REM-2027-0104` pour `2026-2027`).
+   - Choisissez la **classe socle** (`3ème`, `PA4`, `PS`, `TA4`, `TS`) et sa **spécialité** (`ALL`/`ESP`, `C`/`D`, ou saisissez une nouvelle spécialité telle que `Chinoise`, `Italienne`, `SES`, `Technique`).
    - Le **matricule scolaire** est facultatif le jour de l'inscription et peut être ajouté ou complété plus tard (il reste unique lorsqu'il est saisi).
    - Si vous cochez une condition médicale, les **détails médicaux** sont obligatoires (ils restent confidentiels et ne sont jamais écrits dans les logs).
    - Vous pouvez choisir un **tuteur existant** ou en créer un **nouveau directement dans le formulaire**.
-3. **Historique de classe et de statut** : ouvrez la fiche d'un apprenant (icône œil ou clic sur son ID) pour consulter son historique chronologique complet. Lors d'un changement de classe ou de statut (`ACTIF`, `SUSPENDU`, `EXCLU`), un motif peut être précisé.
+3. **Historique de classe et de statut** : ouvrez la fiche d'un apprenant (`/apprenants/[id]`, icône œil ou clic sur son ID) pour consulter son historique chronologique complet, son bilan de présence et son relevé de notes. Lors d'un changement de classe, spécialité ou de statut (`ACTIF`, `SUSPENDU`, `EXCLU`), un motif peut être précisé.
 
 ---
 
-## 4. Consulter et imprimer l'emploi du temps (`/emploi-du-temps`)
+## 4. Consulter et exporter l'emploi du temps (`/emploi-du-temps`)
 
-- La grille à double entrée affiche les **classes** en lignes et les **jours de la semaine** en colonnes (lundi à samedi, dimanche uniquement si une séance y est programmée).
-- Les cours de tronc commun (ex. *3ème* pour *3èmeALL* / *3èmeESP*, *PS* pour *PC* / *PD*, *TS* pour *TC* / *TD*) apparaissent automatiquement sur les lignes des filières correspondantes.
-- Utilisez les boutons **Précédente**, **Aujourd'hui** et **Suivante** pour changer de semaine, filtrez par classe/enseignant/département, ou cliquez sur **Imprimer** pour obtenir une vue imprimable.
+- L'emploi du temps type est **fixe pour toutes les semaines** de l'année scolaire, construit automatiquement à partir des créneaux configurés dans `/cours`.
+- La grille à double entrée affiche les **classes et spécialités** en lignes et les **jours de la semaine** en colonnes (lundi à samedi, dimanche uniquement si une séance y est programmée).
+- Les cours de **Tronc commun** (ex. *3ème* pour *3ème ALL* / *3ème ESP*, *PS* pour *PC* / *PD*, *TS* pour *TC* / *TD*) apparaissent automatiquement sur les lignes des filières correspondantes.
+- Filtrez par **Classe**, **Spécialité**, **Enseignant** ou **Département**, puis cliquez sur **Aperçu & PDF** ou **Aperçu & Excel** pour prévisualiser la grille avant de télécharger.
 - Sur téléphone, faites défiler horizontalement : la colonne des classes reste figée.
 
 ---
 
-## 5. Générer les séances et faire l'appel (`/seances`, `/appel/[seanceId]`)
+## 5. Suivre les séances et faire l'appel (`/seances`, `/appel/[seanceId]`)
 
-1. Dans **Séances & Appel**, cliquez sur **Générer des séances**, choisissez la période et éventuellement un cours précis. Relancer la génération sur la même période ne crée jamais de doublon.
-2. Pour reporter ou modifier une séance (date, horaires, salle), cliquez sur l'icône crayon ; Remedia bloque tout conflit d'enseignant, de classe ou de salle. Pour annuler une séance, choisissez le statut **Annulée** et saisissez le motif obligatoire.
+1. Dans **Séances & Appel**, les séances de la semaine affichée sont **créées automatiquement** par Remedia à partir des créneaux de l'emploi du temps. Naviguez entre les semaines via **Semaine précédente**, **Aujourd'hui** et **Semaine suivante**, et filtrez par **Classe**, **Spécialité** et **Statut**.
+2. Pour **reporter** ou **modifier** une séance (date, horaires, salle), cliquez sur l'icône crayon ; Remedia bloque tout conflit d'enseignant, de classe ou de salle. Pour **annuler** une séance, choisissez le statut **Annulée** et saisissez le motif obligatoire.
 3. Cliquez sur **Appel** (ou directement sur un cours dans l'emploi du temps) pour ouvrir la feuille d'appel :
-   - Tous les apprenants **ACTIF**s concernés (y compris les spécialisations d'un tronc commun) sont listés automatiquement.
+   - Pour imprimer la liste d'appel papier en salle (`ID`, `Noms et Prénoms`, `Classe`, `Case à cocher`), cliquez sur **Fiche d'appel (PDF)**.
+   - Tous les apprenants **ACTIF**s concernés (y compris les spécialisations d'un tronc commun) sont listés automatiquement, avec une barre de recherche par ID, nom, prénom ou classe.
    - Marquez chaque élève **Présent**, **Absent** ou **Justifié** (avec motif obligatoire), ou utilisez **Tous présents**, puis cliquez sur **Enregistrer l'appel**.
 
 ---
