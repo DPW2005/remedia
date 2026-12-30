@@ -10,10 +10,7 @@ import {
   extraireClasseEtSpecialite,
   normaliserSpecialite,
 } from "@/lib/constants";
-import {
-  extraireAnneeCodeApprenant,
-  genererProchainCodeApprenant,
-} from "@/lib/id-generator";
+import { genererProchainCodeApprenant } from "@/lib/id-generator";
 import { libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { parseDateIsoUtc } from "@/lib/services/seances.service";
 import type { ResultatAction } from "./pedagogie";
@@ -186,7 +183,6 @@ export async function passageNouvelleAnneeAction(
       return { ok: false, erreur: "L'année cible doit être au statut EN_COURS." };
     }
 
-    const anneeCode = extraireAnneeCodeApprenant(cible);
     const maintenant = new Date();
     let nbAppReconduits = 0;
     let nbCoursReconduits = 0;
@@ -294,13 +290,17 @@ export async function passageNouvelleAnneeAction(
           });
           if (dejaPresent) continue;
 
-          const nouveauCode = await genererProchainCodeApprenant(tx, anneeCode);
           const norm = extraireClasseEtSpecialite(
             item.nouvelleClasse,
             item.nouvelleSpecialite ?? src.specialite,
           );
           const classeCible = libelleVersClasse(norm.classe);
           const specialiteCible = normaliserSpecialite(norm.specialite);
+          const nouveauCode = await genererProchainCodeApprenant(tx, {
+            anneeScolaireId: cible.id,
+            classe: classeCible,
+            specialite: specialiteCible,
+          });
 
           await tx.apprenant.create({
             data: {

@@ -222,7 +222,7 @@ export function ApprenantFormDialog({
           <DialogDescription>
             {apprenantEdit
               ? "Tout changement de classe ou de statut est tracé dans l'historique."
-              : "Un code structuré (REM-AAAA-XXXX) sera attribué automatiquement."}
+              : "Un identifiant structuré (initiales de la classe + rang sur 3 chiffres, ex. PC001, PAC001) sera attribué automatiquement."}
           </DialogDescription>
         </DialogHeader>
 

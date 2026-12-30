@@ -22,7 +22,8 @@ import {
 } from "../src/lib/parametres";
 import {
   extraireAnneeCodeApprenant,
-  formaterCodeApprenant,
+  formaterCodeApprenantParClasse,
+  resoudrePrefixeClasseSpecialite,
 } from "../src/lib/id-generator";
 
 const prisma = new PrismaClient();
@@ -137,7 +138,7 @@ async function genererModeleExcel() {
     { header: "note", key: "note", width: 10 },
   ];
   fNotes.addRow({
-    apprenant_id: "REM-2027-0001",
+    apprenant_id: "3A001",
     examen: "Séquence 1",
     matiere: "Mathématiques",
     classe: "3ème",
@@ -649,6 +650,19 @@ async function main() {
   const apprenantsCrees = [];
   const totalApprenants = 102;
   const anneeCodeSeed = extraireAnneeCodeApprenant(anneeEnCours);
+  const existantsParClasseSeed = new Map<Classe, Array<{ id: string; specialite: string | null }>>();
+  const compteursParPrefixeSeed = new Map<string, number>();
+
+  const attribuerIdSeed = (classe: Classe, specialite: string | null): string => {
+    const existants = existantsParClasseSeed.get(classe) ?? [];
+    const prefixe = resoudrePrefixeClasseSpecialite(classe, specialite, existants);
+    const rang = (compteursParPrefixeSeed.get(prefixe) ?? 0) + 1;
+    compteursParPrefixeSeed.set(prefixe, rang);
+    const id = formaterCodeApprenantParClasse(prefixe, rang);
+    existants.push({ id, specialite });
+    existantsParClasseSeed.set(classe, existants);
+    return id;
+  };
 
   for (let i = 1; i <= totalApprenants; i++) {
     const sexe = i % 2 === 0 ? Sexe.F : Sexe.M;
@@ -674,7 +688,7 @@ async function main() {
     const detailsMaladie = malade ? (i === 36 ? null : "Asthme léger — inhalateur en sac") : null;
     // Anomalie volontaire sur i === 15 : apprenant sans tuteur
     const tuteurId = i === 15 ? null : tuteurs[i % tuteurs.length]!.id;
-    const id = formaterCodeApprenant(anneeCodeSeed, i);
+    const id = attribuerIdSeed(classe, specialite);
     const dateNaiss = dateUtc(2007 + (i % 4), 1 + (i % 12), 1 + (i % 27));
     const aBadge = i % 3 === 0 && statut === StatutApprenant.ACTIF;
 
@@ -734,11 +748,11 @@ async function main() {
     apprenantsCrees.push(app);
   }
 
-  // Doublon volontaire (même nom, prénom et date de naissance que REM-2027-0001)
+  // Doublon volontaire (même nom, prénom et date de naissance que le premier apprenant)
   const premier = apprenantsCrees[0]!;
   const doublon = await prisma.apprenant.create({
     data: {
-      id: formaterCodeApprenant(anneeCodeSeed, totalApprenants + 1),
+      id: attribuerIdSeed(premier.classe, premier.specialite),
       nom: premier.nom,
       prenom: premier.prenom,
       sexe: premier.sexe,
@@ -770,10 +784,10 @@ async function main() {
   });
   apprenantsCrees.push(doublon);
 
-  // 2 apprenants dans la corbeille
+  // Apprenant dans la corbeille
   await prisma.apprenant.create({
     data: {
-      id: formaterCodeApprenant(anneeCodeSeed, totalApprenants + 2),
+      id: attribuerIdSeed(Classe.TROISIEME, "ALL"),
       nom: "KENGNE_SUPPRIME",
       prenom: "Fabrice",
       sexe: Sexe.M,
@@ -791,8 +805,11 @@ async function main() {
     },
   });
 
-  await prisma.compteurCode.create({
-    data: { cle: `apprenant_${anneeCodeSeed}`, valeur: totalApprenants + 2 },
+  await prisma.compteurCode.createMany({
+    data: Array.from(compteursParPrefixeSeed.entries()).map(([prefixe, valeur]) => ({
+      cle: `apprenant_classe_${prefixe}`,
+      valeur,
+    })),
   });
 
   // 8. Séances sur plusieurs semaines + Présences variées + 1 séance passée sans appel (anomalie)

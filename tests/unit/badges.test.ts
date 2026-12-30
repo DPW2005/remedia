@@ -226,6 +226,48 @@ describe("gestion et impression des badges", () => {
     expect(longNom.lignes.length).toBeLessThanOrEqual(2);
     expect(longNom.taillePolice).toBeGreaterThanOrEqual(13.5);
 
+    // Vérification de la maximisation des polices remplies dans les limites des pastilles
+    const nomCourt = ajusterTexteLong("MBALLA", {
+      largeurMax: 406,
+      tailleMax: BADGE_TEMPLATE.tailles.valeurChampMax,
+      tailleMaxMultiLignes: BADGE_TEMPLATE.tailles.valeurChampMultiMax,
+      tailleMin: BADGE_TEMPLATE.tailles.valeurChampMin,
+      maxLignes: 2,
+      gras: true,
+    });
+    expect(nomCourt.lignes).toEqual(["MBALLA"]);
+    expect(nomCourt.taillePolice).toBe(BADGE_TEMPLATE.tailles.valeurChampMax);
+
+    const etabCourt = ajusterTexteLong("Lycée de Biyem-Assi", {
+      largeurMax: 488,
+      tailleMax: BADGE_TEMPLATE.tailles.valeurPastilleMax,
+      tailleMaxMultiLignes: BADGE_TEMPLATE.tailles.valeurPastilleMultiMax,
+      tailleMin: BADGE_TEMPLATE.tailles.valeurPastilleMin,
+      maxLignes: 2,
+      gras: true,
+    });
+    expect(etabCourt.lignes).toEqual(["Lycée de Biyem-Assi"]);
+    expect(etabCourt.taillePolice).toBe(BADGE_TEMPLATE.tailles.valeurPastilleMax);
+
+    const longEtab = ajusterTexteLong(
+      "COMPLEXE SCOLAIRE BILINGUE INTERNATIONAL LES HIRONDELLES DE YAOUNDE",
+      {
+        largeurMax: 488,
+        tailleMax: BADGE_TEMPLATE.tailles.valeurPastilleMax,
+        tailleMaxMultiLignes: BADGE_TEMPLATE.tailles.valeurPastilleMultiMax,
+        tailleMin: BADGE_TEMPLATE.tailles.valeurPastilleMin,
+        maxLignes: 2,
+        gras: true,
+      },
+    );
+    expect(longEtab.lignes.length).toBe(2);
+    expect(longEtab.taillePolice).toBeLessThanOrEqual(
+      BADGE_TEMPLATE.tailles.valeurPastilleMultiMax,
+    );
+    expect(longEtab.taillePolice).toBeGreaterThanOrEqual(
+      BADGE_TEMPLATE.tailles.valeurPastilleMin,
+    );
+
     expect(formaterPrenomsBadge("jean-claude marie")).toBe("Jean-Claude Marie");
 
     const verso = mettreEnPageReglementVerso(BADGE_TEMPLATE.textes.reglementDefaut, {

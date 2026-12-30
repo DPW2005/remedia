@@ -74,7 +74,7 @@ export async function GET() {
     { header: "note", key: "note", width: 10 },
   ];
   fNotes.addRow({
-    apprenant_id: "REM-2027-0001",
+    apprenant_id: "3A001",
     examen: "Séquence 1",
     matiere: "Mathématiques",
     classe: "3ème",

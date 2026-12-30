@@ -92,6 +92,7 @@ export function ajusterTexteLong(
     largeurMax: number;
     tailleMax: number;
     tailleMin: number;
+    tailleMaxMultiLignes?: number;
     maxLignes?: number;
     gras?: boolean;
   },
@@ -111,8 +112,11 @@ export function ajusterTexteLong(
     }
   }
 
-  // 2. Passage sur maxLignes (ex. 2 lignes) en partant d'une taille lisible
-  const tailleDepartMulti = Math.max(options.tailleMin, options.tailleMax - 2);
+  // 2. Passage sur maxLignes (ex. 2 lignes) en partant d'une taille lisible bornée par la hauteur du bloc
+  const tailleDepartMulti = Math.min(
+    Math.max(options.tailleMin, options.tailleMax - 2),
+    options.tailleMaxMultiLignes ?? options.tailleMax,
+  );
   for (let t = tailleDepartMulti; t >= options.tailleMin; t -= 0.5) {
     const lignes = decouperEnLignes(propre, t, options.largeurMax, gras);
     if (lignes.length <= maxLignes) {

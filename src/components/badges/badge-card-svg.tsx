@@ -66,22 +66,25 @@ export function BadgeRectoSvg({
   const classeAffiche = apprenant.classeAffichage;
 
   const blocNom = ajusterTexteLong(nomAffiche, {
-    largeurMax: 392,
+    largeurMax: 406,
     tailleMax: tailles.valeurChampMax,
+    tailleMaxMultiLignes: tailles.valeurChampMultiMax,
     tailleMin: tailles.valeurChampMin,
     maxLignes: 2,
     gras: true,
   });
   const blocPrenom = ajusterTexteLong(prenomAffiche, {
-    largeurMax: 392,
+    largeurMax: 406,
     tailleMax: tailles.valeurChampMax,
+    tailleMaxMultiLignes: tailles.valeurChampMultiMax,
     tailleMin: tailles.valeurChampMin,
     maxLignes: 2,
     gras: true,
   });
   const blocClasse = ajusterTexteLong(classeAffiche, {
-    largeurMax: 392,
+    largeurMax: 406,
     tailleMax: tailles.valeurChampMax,
+    tailleMaxMultiLignes: tailles.valeurChampMultiMax,
     tailleMin: tailles.valeurChampMin,
     maxLignes: 2,
     gras: true,
@@ -102,8 +105,9 @@ export function BadgeRectoSvg({
     ? `${apprenant.id} / ${apprenant.matriculeScolaire.trim()}`
     : `${apprenant.id} /`;
   const blocMat = ajusterTexteLong(texteMatricule, {
-    largeurMax: 525,
+    largeurMax: 548,
     tailleMax: tailles.valeurPastilleMax,
+    tailleMaxMultiLignes: tailles.valeurPastilleMultiMax,
     tailleMin: tailles.valeurPastilleMin,
     maxLignes: 2,
     gras: true,
@@ -111,8 +115,9 @@ export function BadgeRectoSvg({
 
   const contactParent = apprenant.tuteurTelephone?.trim() || "";
   const blocContact = ajusterTexteLong(contactParent, {
-    largeurMax: 445,
+    largeurMax: 472,
     tailleMax: tailles.valeurPastilleMax,
+    tailleMaxMultiLignes: tailles.valeurPastilleMultiMax,
     tailleMin: tailles.valeurPastilleMin,
     maxLignes: 2,
     gras: true,
@@ -120,8 +125,9 @@ export function BadgeRectoSvg({
 
   const etablissement = apprenant.etablissement?.trim() || "";
   const blocEtab = ajusterTexteLong(etablissement, {
-    largeurMax: 465,
+    largeurMax: 488,
     tailleMax: tailles.valeurPastilleMax,
+    tailleMaxMultiLignes: tailles.valeurPastilleMultiMax,
     tailleMin: tailles.valeurPastilleMin,
     maxLignes: 2,
     gras: true,
@@ -131,12 +137,16 @@ export function BadgeRectoSvg({
     ? apprenant.detailsMaladie?.trim() || "Signalée"
     : textes.nonMaladeLibelle;
   const blocMalade = ajusterTexteLong(texteMalade, {
-    largeurMax: 210,
-    tailleMax: 20,
-    tailleMin: 12,
+    largeurMax: 222,
+    tailleMax: tailles.valeurMaladeMax,
+    tailleMaxMultiLignes: tailles.valeurMaladeMultiMax,
+    tailleMin: tailles.valeurMaladeMin,
     maxLignes: 2,
     gras: apprenant.malade,
   });
+
+  const largeurTexteMat = estimerLargeurTexte(texteMatricule, blocMat.taillePolice, true);
+  const xDebutPointilleMat = Math.min(760, Math.round(250 + largeurTexteMat + 12));
 
   const blocSignature = ajusterTexteLong(config.signature, {
     largeurMax: 274,
@@ -163,11 +173,11 @@ export function BadgeRectoSvg({
     fill: string,
     gras: boolean,
   ) => {
-    const interligne = bloc.taillePolice * 1.15;
+    const interligne = bloc.taillePolice * 1.12;
     const debutY =
       bloc.lignes.length === 1
         ? yCentre + bloc.taillePolice * 0.34
-        : yCentre - interligne * 0.16;
+        : yCentre - ((bloc.lignes.length - 1) * interligne) / 2 + bloc.taillePolice * 0.32;
     return bloc.lignes.map((ligne, i) => (
       <text
         key={i}
@@ -390,7 +400,7 @@ export function BadgeRectoSvg({
       {afficherLignesBloc(blocMat, 250, 738, "start", couleurs.blanc, true)}
       {!apprenant.matriculeScolaire?.trim() && (
         <line
-          x1={452}
+          x1={xDebutPointilleMat}
           y1={751}
           x2={796}
           y2={751}
@@ -441,10 +451,10 @@ export function BadgeRectoSvg({
         ÉTABLISSEMENT :
       </text>
       {etablissement ? (
-        afficherLignesBloc(blocEtab, 304, 890, "start", couleurs.blanc, true)
+        afficherLignesBloc(blocEtab, 310, 890, "start", couleurs.blanc, true)
       ) : (
         <line
-          x1={304}
+          x1={310}
           y1={903}
           x2={796}
           y2={903}
@@ -498,13 +508,13 @@ export function BadgeRectoSvg({
       <rect x={542} y={1054} width={286} height={46} rx={23} fill={couleurs.sombre} />
       {afficherLignesBloc(blocSignature, 685, 1077, "middle", couleurs.blanc, true)}
 
-      <rect x={360} y={1112} width={160} height={44} rx={22} fill={couleurs.vert} />
+      <rect x={350} y={1112} width={180} height={44} rx={22} fill={couleurs.vert} />
       <text
         x={440}
-        y={1141}
+        y={1142}
         textAnchor="middle"
         fontFamily={font}
-        fontSize={21}
+        fontSize={24}
         fontWeight="700"
         fill={couleurs.blanc}
       >

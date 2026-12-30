@@ -6,10 +6,7 @@ import { verifierAnneeModifiable } from "@/lib/annee-scolaire";
 import { enregistrerLog } from "@/lib/audit";
 import { exigerPermissionServeur } from "@/lib/auth-server";
 import { formaterClasseSpecialite } from "@/lib/constants";
-import {
-  extraireAnneeCodeApprenant,
-  genererProchainCodeApprenant,
-} from "@/lib/id-generator";
+import { genererProchainCodeApprenant } from "@/lib/id-generator";
 import { classeVersLibelle, libelleVersClasse, NON_SUPPRIME, prisma } from "@/lib/prisma";
 import { apprenantFormSchema, tuteurSchema } from "@/lib/validators/apprenants";
 import type { ResultatAction } from "./pedagogie";
@@ -249,14 +246,6 @@ export async function enregistrerApprenantAction(
       return { ok: true, message: "Fiche apprenant mise à jour.", apprenantId: existant.id };
     }
 
-    const anneeObj = await prisma.anneeScolaire.findUnique({
-      where: { id: d.anneeScolaireId },
-      select: { libelle: true, dateDebut: true, dateFin: true },
-    });
-    const anneeCode = anneeObj
-      ? extraireAnneeCodeApprenant(anneeObj)
-      : maintenant.getUTCFullYear();
-
     const creeId = await prisma.$transaction(async (tx) => {
       let tuteurIdFinal = d.modeTuteur === "AUCUN" ? null : d.tuteurId;
 
@@ -272,7 +261,11 @@ export async function enregistrerApprenantAction(
         tuteurIdFinal = nouveauT.id;
       }
 
-      const codeId = await genererProchainCodeApprenant(tx, anneeCode);
+      const codeId = await genererProchainCodeApprenant(tx, {
+        anneeScolaireId: d.anneeScolaireId,
+        classe: classePrisma,
+        specialite: d.specialite,
+      });
 
       const app = await tx.apprenant.create({
         data: {
